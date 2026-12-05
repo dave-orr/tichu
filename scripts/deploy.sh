@@ -13,6 +13,8 @@
 # Then, if the bot repo (dave-orr/Tichu-ai) is checked out next to this one
 # (or at $TICHU_AI) and server/.env has a BOT_TOKEN, it pulls and builds the
 # bot and (re)starts it under pm2 as `tichu-bot` (Tichu-ai's docs/LIVE.md).
+# The bot's model files are in that repo's git (nets/), so the pull brings a
+# new bot along with nothing to copy by hand.
 #
 # Flags:
 #   --force   restart even if a game is in progress
@@ -45,6 +47,17 @@ env_value() {
   sed -n "s/^$1=//p" "$ROOT/server/.env" | tail -n1 | tr -d '\r' | sed 's/^"//; s/"$//'
 }
 
+# --- pull ------------------------------------------------------------------
+# First, and then start over on the pulled copy of this script: bash reads a
+# script as it runs, so carrying on in a file the pull just rewrote would run
+# a mix of the old and new versions.
+
+if [ "$PULL" -eq 1 ] && [ -z "${DEPLOY_PULLED:-}" ]; then
+  echo "deploy: pulling"
+  git pull --ff-only
+  DEPLOY_PULLED=1 exec "$ROOT/scripts/deploy.sh" "$@"
+fi
+
 # --- preflight -------------------------------------------------------------
 
 MIN_NODE=22
@@ -71,11 +84,6 @@ if [ "$FORCE" -eq 0 ] && in_game="$(curl -fsS --max-time 3 "http://localhost:$PO
 fi
 
 # --- build -----------------------------------------------------------------
-
-if [ "$PULL" -eq 1 ]; then
-  echo "deploy: pulling"
-  git pull --ff-only
-fi
 
 echo "deploy: installing"
 npm ci
@@ -135,10 +143,13 @@ fi
 echo "deploy: building the bot"
 cargo build --release || bot_fail "cargo build"
 
-# The default bot's model files aren't in git (copied from the desktop).
-for f in runs/v4/gen3.tnet runs/calls3/m3.tcall runs/calls1/m1.tcall; do
-  [ -f "$f" ] || [ -n "${BOT_SPEC:-}" ] || bot_fail "missing $BOT_DIR/$f (copy it from the desktop)"
-done
+# The bot's model files come with the checkout (Tichu-ai's nets/). Play one
+# deal before restarting, so a bot that can't load (a missing model file, a
+# bad BOT_SPEC) is reported here and the running bot is left alone.
+spec="${BOT_SPEC:-best}"
+echo "deploy: checking that $spec loads"
+target/release/tichu arena "$spec" h2 --rounds 1 --threads 1 >/dev/null 2>&1 \
+  || bot_fail "'$spec' doesn't load in $BOT_DIR (a model file missing?); the old bot is still running"
 
 echo "deploy: restarting the bot"
 BOT="${BOT_SPEC:-}" pm2 startOrRestart scripts/live.config.js --update-env || bot_fail "pm2 start"
