@@ -46,6 +46,8 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
     return FILL_ORDER.find(t => !filled(t)) ?? FILL_ORDER[0];
   });
   const [dragOverTarget, setDragOverTarget] = useState<PassTarget | null>(null);
+  /** A filled slot whose card was clicked: clicking another slot moves it there (swapping if occupied). */
+  const [pickedSlot, setPickedSlot] = useState<PassTarget | null>(null);
 
   // The table can be flipped mid-pass: point at the first empty slot in the
   // new on-screen order, so the next click still fills from the left.
@@ -66,6 +68,7 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
   );
 
   const handleCardClick = (card: CardType) => {
+    setPickedSlot(null);
     const id = cardId(card);
 
     for (const target of ['left', 'partner', 'right'] as PassTarget[]) {
@@ -89,9 +92,32 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
     }
   };
 
+  /** Click a filled slot to pick its card up, then another slot to move it there
+      (swapping with whatever that slot holds); click it again to put it down. */
+  const handleSlotClick = (target: PassTarget) => {
+    if (pickedSlot && pickedSlot !== target) {
+      const newSelections = {
+        ...selections,
+        [target]: selections[pickedSlot],
+        [pickedSlot]: selections[target],
+      };
+      setSelections(newSelections);
+      setPickedSlot(null);
+      setCurrentTarget(FILL_ORDER.find(t => !newSelections[t]) ?? target);
+      return;
+    }
+    if (pickedSlot === target) {
+      setPickedSlot(null);
+      return;
+    }
+    if (selections[target]) setPickedSlot(target);
+    setCurrentTarget(target);
+  };
+
   const handleDrop = (target: PassTarget, e: React.DragEvent) => {
     e.preventDefault();
     setDragOverTarget(null);
+    setPickedSlot(null);
     try {
       const card: CardType = JSON.parse(e.dataTransfer.getData('application/json'));
       const id = cardId(card);
@@ -139,6 +165,7 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
   // Drop a card back onto the hand to remove it from whichever slot holds it.
   const handleHandDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    setPickedSlot(null);
     try {
       const card: CardType = JSON.parse(e.dataTransfer.getData('application/json'));
       const id = cardId(card);
@@ -165,7 +192,9 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
     <div className="space-y-4">
       <h3 className="text-4xl font-bold text-center text-yellow-400">Pass Cards</h3>
       <p className="text-3xl text-gray-300 text-center">
-        Select or drag one card to pass to each player
+        {pickedSlot
+          ? 'Click another slot to move the card there'
+          : 'Select or drag one card to pass to each player'}
       </p>
 
       {/* Slots use the default card size (the hand is large) so the slots,
@@ -181,7 +210,7 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
             className={`text-center cursor-pointer p-2 rounded transition-colors ${
               currentTarget === target ? 'bg-yellow-600/30 ring-2 ring-yellow-500' : ''
             } ${dragOverTarget === target ? 'bg-green-600/30 ring-2 ring-green-400' : ''}`}
-            onClick={() => setCurrentTarget(target)}
+            onClick={() => handleSlotClick(target)}
             onDrop={(e) => handleDrop(target, e)}
             onDragOver={(e) => handleDragOver(target, e)}
             onDragLeave={() => setDragOverTarget(null)}
@@ -192,7 +221,7 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
                 draggable
                 onDragStart={(e) => handleSlotDragStart(target, e)}
               >
-                <CardComponent card={selections[target]!} />
+                <CardComponent card={selections[target]!} selected={pickedSlot === target} />
               </div>
             ) : (
               <div className="w-24 h-36 border-2 border-dashed border-gray-500 rounded-[10px] flex items-center justify-center text-gray-500 text-2xl">
