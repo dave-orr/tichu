@@ -25,6 +25,7 @@ export type AchievementId =
   | 'wish-bomb'
   | 'evil-genie'
   | 'super-partner'
+  | 'doggy-door'
   | 'gift-horse'
   | 'hot-streak'
   | 'unstoppable'
@@ -105,6 +106,12 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     id: 'super-partner',
     name: 'Super Partner',
     description: 'Bomb, then Dog',
+    newLogsOnly: true,
+  },
+  {
+    id: 'doggy-door',
+    name: 'Doggy Door',
+    description: 'Make your Tichu or Grand by going out with the Dog',
     newLogsOnly: true,
   },
   {
@@ -222,6 +229,12 @@ function roundEvents(r: RoundLog): Array<{ id: AchievementId; seat: Seat }> {
     played[play.seat] += play.cards.length;
     if (played[play.seat] === HAND_SIZE && play.cards.some(c => isSpecial(c, 'mahjong'))) {
       out.push({ id: 'fly-the-coop', seat: play.seat });
+    }
+    // Made the call with the Dog as the 14th card: out first, through the doggy door.
+    const caller = r.players.find(p => p.seat === play.seat);
+    if (played[play.seat] === HAND_SIZE && play.cards.length === 1 && isSpecial(play.cards[0], 'dog')
+      && caller && caller.tichuCall !== 'none' && caller.outOrder === 1) {
+      out.push({ id: 'doggy-door', seat: play.seat });
     }
     const prev = previousInTrick(plays, i);
     // Your bomb, then your Dog leading the very next trick.

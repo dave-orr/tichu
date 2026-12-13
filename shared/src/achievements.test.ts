@@ -210,6 +210,36 @@ describe('computeAchievements', () => {
     expect(counts(records, 'D')['fly-the-coop']).toBe(0);
   });
 
+  it('Doggy Door: a made Tichu or Grand that goes out on the Dog', () => {
+    const run = (from: number, len: number) => Array.from({ length: len }, (_, i) => n(from + i, i % 2 ? 'star' : 'jade'));
+    const plays: RoundPlay[] = [
+      { seat: 1, cards: run(2, 13), trick: 0 },
+      { seat: 1, cards: [sp('dog')], trick: 1 },       // B goes out first on the Dog: Tichu made
+      { seat: 0, cards: run(2, 13), trick: 2 },
+      { seat: 0, cards: [sp('dog')], trick: 3 },       // A goes out on the Dog, but second: Tichu failed
+      { seat: 3, cards: [sp('dog')], trick: 4 },       // D leads the Dog early with a Grand: not going out
+      { seat: 3, cards: run(2, 13), trick: 5 },
+      { seat: 2, cards: run(2, 13), trick: 6 },
+      { seat: 2, cards: [sp('dog')], trick: 7 },       // C goes out on the Dog without a call
+    ];
+    const records: GameRecord[] = [{
+      summary: summary('g'),
+      rounds: [round('g', 1, { calls: { 0: 'tichu', 1: 'tichu', 3: 'grand' }, outOrder: [1, 0, 3], plays })],
+    }];
+    expect(counts(records, 'B')['doggy-door']).toBe(1);
+    expect(counts(records, 'A')['doggy-door']).toBe(0);
+    expect(counts(records, 'C')['doggy-door']).toBe(0);
+    expect(counts(records, 'D')['doggy-door']).toBe(0);
+
+    const grand: GameRecord[] = [{
+      summary: summary('h'),
+      rounds: [round('h', 1, { calls: { 2: 'grand' }, outOrder: [2, 0, 1], plays: [
+        { seat: 2, cards: run(2, 13), trick: 0 }, { seat: 2, cards: [sp('dog')], trick: 1 },
+      ] })],
+    }];
+    expect(counts(grand, 'C')['doggy-door']).toBe(1);
+  });
+
   it('Score-Based Grand: no Dragon, Phoenix or Ace in the first 8', () => {
     const weak = [2, 3, 4, 5, 6, 7, 8, 9].map(r => n(r));
     const withAce = [2, 3, 4, 5, 6, 7, 8, 14].map(r => n(r));
