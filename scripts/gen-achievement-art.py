@@ -543,6 +543,40 @@ icons['super-partner'] = badge(SKY, layer(
     + layer(sparkle(104, 68, 4, CREAM), sparkle(70, 26, 3.5, CREAM))
 )
 
+# ---- Doggy Door: make your Tichu or Grand by going out on the Dog. The Dog
+# is nearly through the flap in the door, only its back paws and wagging tail
+# still inside; the caller's gold medal hangs on the doorknob.
+def dog_leg(x0, y0, x1, y1):
+    return (f'<path d="M{x0} {y0} L{x1} {y1}" stroke="{INK}" stroke-width="6.5"/>'
+            f'<path d="M{x0} {y0} L{x1} {y1}" stroke="{CREAM}" stroke-width="3.8"/>')
+
+
+icons['doggy-door'] = badge(CLAY_LT, layer(
+    f'<rect x="14" y="98" width="100" height="22" fill="{CLAY_DK}" stroke="none"/>'),
+    layer(  # the door, two panels and a knob
+        f'<rect x="32" y="18" width="64" height="84" rx="3" fill="{OCHRE}"/>'
+        f'<rect x="40" y="26" width="22" height="26" rx="2" fill="none" stroke="{OCHRE_DK}" stroke-width="1.6"/>'
+        f'<rect x="66" y="26" width="22" height="26" rx="2" fill="none" stroke="{OCHRE_DK}" stroke-width="1.6"/>'
+        f'<circle cx="88" cy="64" r="3" fill="{CREAM}"/>')
+    + layer(  # the dog flap, swung open onto the dark beyond
+        f'<rect x="46" y="72" width="32" height="30" rx="5" fill="{INK}"/>'
+        f'<path d="M48 74 L76 74 L72 96 L50 100 Z" fill="{OCHRE_DK}" transform="rotate(-6 62 74)"/>')
+    + layer(  # the back end still squeezing through, tail wagging
+        f'<path d="M50 102 Q48 84 62 84 Q76 84 74 102 Z" fill="{CREAM}"/>'
+        + dog_leg(54, 98, 52, 108) + dog_leg(70, 98, 72, 108)
+        + f'<path d="M62 86 Q58 72 66 64 Q70 60 68 56" fill="none" stroke="{INK}" stroke-width="6"/>'
+        f'<path d="M62 86 Q58 72 66 64 Q70 60 68 56" fill="none" stroke="{CREAM}" stroke-width="3.2"/>'
+        f'<path d="M58 62 q-4 -3 -4 -8 M74 60 q4 -3 4 -8" fill="none" stroke="{INK}" stroke-width="1.6"/>')
+    + layer(  # the caller's gold medal on the doorknob: Tichu made
+        f'<path d="M82 60 L86 73 L90 60 Z" fill="{BLUE}" stroke-width="1.4"/>'
+        f'<path d="M87 60 L91 73 L95 60 Z" fill="{CRIMSON}" stroke-width="1.4"/>'
+        f'<circle cx="88" cy="80" r="8" fill="{OCHRE}" stroke-width="1.6"/>'
+        f'<circle cx="88" cy="80" r="5.6" fill="none" stroke="{OCHRE_DK}" stroke-width="1.1"/>'
+        f'<text x="88" y="83.4" font-family="system-ui, sans-serif" font-size="8.8" font-weight="900" '
+        f'text-anchor="middle" fill="{INK}" stroke="none">T</text>')
+    + layer(sparkle(24, 40, 3, CREAM), sparkle(106, 36, 3.5, CREAM))
+)
+
 # ---- Gift Horse: hand an opponent the Dragon (or Phoenix) as a present,
 # then make your call anyway: the Dragon pops out of the box, and the
 # caller's gold medal hangs in front.
