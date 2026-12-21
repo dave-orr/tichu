@@ -688,7 +688,12 @@ function detachSocket(socketId: string, deliberate: boolean): void {
   if (deliberate) {
     // The seat is no longer theirs to reclaim; a substitute may take it.
     room.seatSessions.delete(seat);
-    if (room.organizer === socketId) room.organizerSession = '';
+    // The organizer isn't coming back: pass the role to someone still at the
+    // table, or nobody could start a hand review or flip the table.
+    if (room.organizer === socketId) {
+      room.organizerSession = '';
+      handOffOrganizer(room);
+    }
     // Nothing left to wait for: a finished game nobody is watching, or a game
     // every human has deliberately left (no seat holds a reconnect session).
     if (humanSocketCount(room) === 0 && (room.state.phase === 'gameEnd' || room.seatSessions.size === 0)) {
@@ -729,9 +734,16 @@ export function startGame(room: Room): void {
 /** Randomly assign players to seats */
 function shuffleSeats(room: Room): void {
   // Collect all players (everything that identifies the person, not the seat)
+  // `live`: whether the seat's socket is connected. A player still in their
+  // waiting-room reconnect grace keeps only a stale socket id, which must not
+  // re-enter playerSockets (the seat would read as connected for good: no
+  // substitute could take it and the room would never be cleaned up). Their
+  // uid moves with them, since the stale socket has none to re-derive.
   const playerInfos = room.state.players.map(p => ({
     id: p.id, name: p.name, photoURL: p.photoURL, isAi: p.isAi,
     session: room.seatSessions.get(p.seat),
+    uid: room.seatUids.get(p.seat),
+    live: room.playerSockets.has(p.id),
   }));
   // Fisher-Yates shuffle
   for (let i = playerInfos.length - 1; i > 0; i--) {
@@ -745,15 +757,16 @@ function shuffleSeats(room: Room): void {
   room.seatUids.clear();
   for (let i = 0; i < 4; i++) {
     const seat = i as Seat;
-    const { id: socketId, name, photoURL, isAi, session } = playerInfos[i];
+    const { id: socketId, name, photoURL, isAi, session, uid, live } = playerInfos[i];
     room.state.players[seat].id = socketId;
     room.state.players[seat].name = name;
     room.state.players[seat].photoURL = photoURL;
     room.state.players[seat].isAi = isAi;
-    room.playerSockets.set(socketId, seat);
+    if (live) room.playerSockets.set(socketId, seat);
     room.seatPlayers.set(seat, socketId);
     if (session) room.seatSessions.set(seat, session);
-    recordSeatUid(room, seat, socketId);
+    const seatUid = (live ? getSocketUid(socketId) : null) ?? uid;
+    if (seatUid) room.seatUids.set(seat, seatUid);
   }
 }
 

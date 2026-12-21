@@ -17,6 +17,35 @@ list), and risks the 1 MiB Firestore document limit.
 **`server/src/stats.ts`** The comment says the remaining invite slots are filled "by last
 activity" but the query has no `orderBy`, so the results are arbitrary, not recent.
 
+## Game rules / server — from the 2026-12-21 bug pass
+
+### R1. Small Tichu can't be called during passing — MED [confirmed]
+**`shared/src/engine.ts` `callSmallTichu`, `Game.tsx` `canCallTichu`** Both require
+`phase === 'playing'`, but `RULES.md` allows a Tichu call any time before your
+first card, which includes the passing phase (calling before you pass is a
+common way to tell your partner what to send). Needs a rules decision, then the
+engine guard, the button, and the round log's `smallTichu` action ordering.
+
+### R2. Same account in two seats breaks Elo / stats — LOW [suspected]
+**`server/src/stats.ts` `updateEloForGameEnd`, `rooms.ts` `seatUids`** Nothing stops
+one signed-in account from taking two seats (two tabs). The Elo transaction then
+writes the same user doc twice (last write wins), the pairing key becomes
+`uid_uid`, and history counts the game twice. Refuse a second seat for a uid
+already seated, or skip rating such games.
+
+### R3. Wish enforcement counts bombs — LOW [needs a rules decision]
+**`shared/src/engine.ts` `canPlayWishedRankFromHand`** `findPlayableCombos` includes
+bombs, so a player whose only way to play the wished rank is a bomb containing
+it can't pass and must bomb. That matches the common reading of the official
+rules, but `RULES.md` doesn't say either way; document the choice there.
+
+### R4. Small server leaks — LOW [confirmed]
+- `rooms.ts` `invitesByTarget` keeps an empty `Set` per invited uid forever.
+- The AI API's `bomb` action doesn't clear the bomb-window timer (the socket
+  handler does); harmless, since the timer re-checks `bombWindow`.
+- `end-game` / `close-room` leave API players' SSE streams open until the bot
+  notices the room is gone.
+
 ## Client correctness / React
 
 ### C6. Misc client smells — LOW

@@ -6,7 +6,7 @@ import {
   getRoom, addApiPlayer, removeApiPlayer, findRoomWithOpenAiSeat,
   isApiPlayer, handleGrandTichu, handleSmallTichu, handlePassCards,
   handlePlayCards, handlePassTurn, handleBomb, handleDragonGiveaway,
-  handleMahJongWish, handleConcede, handleRespondConcede, applyPlayResult, startNextRound,
+  handleConcede, handleRespondConcede, applyPlayResult, startNextRound,
   clearTrickCountdownTimer, Room,
 } from './rooms.js';
 import {
@@ -14,7 +14,7 @@ import {
   isValidPassCards,
 } from './validation.js';
 import {
-  broadcastState, processPlayResult,
+  broadcastState, processPlayResult, processMahJongWish,
   setSseBroadcastCallback, setSseNotifyCallback,
 } from './handler.js';
 import { noteBotPoll } from './botPresence.js';
@@ -326,8 +326,7 @@ export function createApiRouter(io: Server): Router {
             res.status(400).json({ error: 'Invalid rank' });
             return;
           }
-          handleMahJongWish(room, s, action.rank);
-          broadcastState(io, room);
+          processMahJongWish(io, room, s, action.rank);
           break;
         }
 
