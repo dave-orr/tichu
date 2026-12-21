@@ -383,7 +383,8 @@ export function setupHandlers(io: Server): Promise<void> {
       broadcastState(io, room);
     });
 
-    guarded(socket, 'call-grand-tichu', ({ call }: { call: boolean }) => {
+    guarded(socket, 'call-grand-tichu', ({ call }: { call: unknown }) => {
+      if (typeof call !== 'boolean') return;
       const found = getRoomBySocket(socket.id);
       if (!found) return;
       const { room, seat } = found;
@@ -473,6 +474,8 @@ export function setupHandlers(io: Server): Promise<void> {
         clearBombWindowTimer(room.code);
         if (!room.state.bombWindow || room.state.phase !== 'playing') return;
         room.state = { ...room.state, bombWindow: false };
+        // The open window held off auto-skipping; catch up now it's closed.
+        autoSkipHelpless(io, room);
         broadcastState(io, room);
       }, BOMB_WINDOW_MAX_MS);
       setBombWindowTimer(room.code, timer);
@@ -486,6 +489,7 @@ export function setupHandlers(io: Server): Promise<void> {
       if (!room.state.bombWindow) return; // nothing to cancel — skip the broadcast
       clearBombWindowTimer(room.code);
       room.state = { ...room.state, bombWindow: false };
+      autoSkipHelpless(io, room);
       broadcastState(io, room);
     });
 
@@ -527,8 +531,7 @@ export function setupHandlers(io: Server): Promise<void> {
       const found = getRoomBySocket(socket.id);
       if (!found) return;
       const { room, seat } = found;
-      handleMahJongWish(room, seat, rank as NormalRank | null);
-      broadcastState(io, room);
+      processMahJongWish(io, room, seat, rank as NormalRank | null);
     });
 
     guarded(socket, 'concede', () => {
@@ -967,9 +970,9 @@ export function setupHandlers(io: Server): Promise<void> {
       }
     });
 
-    guarded(socket, 'send-invite', ({ targetUid }: { targetUid: string }) => {
+    guarded(socket, 'send-invite', ({ targetUid }: { targetUid: unknown }) => {
       const fromUid = getSocketUid(socket.id);
-      if (!fromUid) return;
+      if (!fromUid || typeof targetUid !== 'string' || !targetUid) return;
 
       const found = getRoomBySocket(socket.id);
       if (!found) return;
@@ -1216,6 +1219,17 @@ export function processPlayResult(io: Server, room: Room, seat: Seat, result: Pl
 }
 
 /**
+ * The Mah Jong player names (or declines) their wish. The turn was held on
+ * them while they chose, so auto-skipping was paused; once it moves on, skip
+ * whoever can't follow (e.g. a 2-card hand facing a Mah Jong straight).
+ */
+export function processMahJongWish(io: Server, room: Room, seat: Seat, rank: NormalRank | null): void {
+  handleMahJongWish(room, seat, rank);
+  autoSkipHelpless(io, room);
+  broadcastState(io, room);
+}
+
+/**
  * When a Dragon trick is awaiting its giveaway but an opponent went out first,
  * the recipient is forced (see forcedDragonRecipient): give it straight away
  * instead of asking, through the same path as a player's choice so it is
@@ -1243,6 +1257,8 @@ function autoSkipHelpless(io: Server, room: Room): void {
     if (state.phase !== 'playing') break;
     if (state.currentTrick === null) break; // leading — can't auto-skip
     if (state.dragonGiveaway || state.bombWindow || state.trickCountdown || state.concedeOffer) break;
+    // The turn is held on the Mah Jong player until they wish; it isn't a turn to skip.
+    if (state.mahJongWishPending) break;
 
     const seat = state.turnIndex;
     const player = state.players[seat];
@@ -1255,6 +1271,8 @@ function autoSkipHelpless(io: Server, room: Room): void {
 
     // Auto-pass this player
     const result = handlePassTurn(room, seat, true);
+    // A pass the engine refused changed nothing: don't announce a skip.
+    if (result.state === state) break;
     applyPlayResult(room, result);
 
     // Notify all players about the auto-skip
