@@ -423,6 +423,11 @@ describe('theme achievements', () => {
     expect(new Set(Object.values(THEME_ACHIEVEMENTS)).size).toBe(Object.keys(THEME_ACHIEVEMENTS).length);
   });
 
+  it('awards the Gnomes badge to the whole table', () => {
+    const events = achievementEvents([round('g', 1)], { winningTeam: 0, finalScores: [1000, 300], theme: 'gnomes' });
+    expect(events.filter(e => e.id === 'gnome-sweet-gnome')).toEqual([{ id: 'gnome-sweet-gnome', seats: [0, 1, 2, 3], roundNumber: null }]);
+  });
+
   it('counts each theme once per player on the stats page, and not for summaries without one', () => {
     const records: GameRecord[] = [
       { summary: summary('g1', { theme: 'kawaii' }), rounds: [round('g1', 1)] },

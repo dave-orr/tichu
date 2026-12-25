@@ -20,7 +20,7 @@ export const useThemeSuits = () => useContext(ThemeSuitsContext);
  * still carry the back, panel icons and animation frames under the usual
  * names, so cardArt() works for them unchanged.
  */
-const FULL_FACE_THEMES: ReadonlySet<Theme> = new Set(['baroque', 'magic']);
+const FULL_FACE_THEMES: ReadonlySet<Theme> = new Set(['baroque', 'magic', 'gnomes']);
 export const hasFullFaces = (theme: Theme) => FULL_FACE_THEMES.has(theme);
 
 /** URL of a card-art file for the theme: papercraft art lives in cards/,

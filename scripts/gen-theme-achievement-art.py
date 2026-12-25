@@ -3,7 +3,8 @@
 One badge per theme, earned by finishing a game on that table. Each is drawn
 in its own theme's style rather than the papercraft rosette the other badges
 share (the papercraft one, `crafty`, lives with those in
-scripts/gen-achievement-art.py):
+scripts/gen-achievement-art.py; the Gnomes one, `gnome-sweet-gnome`, is felt and
+comes from scripts/gen-gnomes-art.py with the rest of that theme):
 
 - `totally-kawaii`: flat pastels with soft same-hue outlines, a puffy flower
   frame and a blushing star (palette from scripts/gen-kawaii-art.py).
