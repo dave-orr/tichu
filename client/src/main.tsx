@@ -5,6 +5,7 @@ import '@fontsource-variable/fraunces/soft.css';
 import '@fontsource-variable/nunito';
 import '@fontsource/creepster';
 import '@fontsource/gochi-hand';
+import '@fontsource/sniglet';
 import '@fontsource/cormorant-garamond/600.css';
 import '@fontsource/cormorant-garamond/700.css';
 import './index.css';

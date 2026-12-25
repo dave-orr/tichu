@@ -384,6 +384,57 @@ h1, h2, h3 {
 [data-theme="kids-table"] .dragon-arc-head { fill: rgb(var(--c-ochre)); }
 [data-theme="kids-table"] .paw-print-ink { fill: rgb(var(--c-ochre-light)); opacity: 0.5; }
 
+/* ===== Gnomes theme (Christmas) =====
+   A dark theme: a spruce-green wool table (cards/gnomes/table.webp), cream
+   running stitch around the chrome, and stitched-felt full-face cards
+   (cards/gnomes/, scripts/gen-gnomes-art.py, drawn whole by Card.tsx).
+   Names and headings are in Sniglet; scores stay in Nunito. */
+[data-theme="gnomes"] .table-felt {
+  background-color: rgb(var(--c-felt-dark));
+  background-image:
+    radial-gradient(ellipse 85% 75% at 50% 42%, transparent 30%, rgb(13 32 24 / 0.6) 100%),
+    url('/cards/gnomes/table.webp');
+  background-size: auto, 360px 360px;
+}
+[data-theme="gnomes"] .font-display, [data-theme="gnomes"] h1, [data-theme="gnomes"] h2, [data-theme="gnomes"] h3 {
+  font-weight: 400;
+}
+[data-theme="gnomes"] .score-num { font-family: 'Nunito Variable', sans-serif; font-weight: 800; }
+[data-theme="gnomes"] .surface {
+  background-color: rgb(14 34 26 / 0.76);
+  outline: 1.5px dashed rgb(247 238 220 / 0.32);
+  outline-offset: -5px;
+}
+[data-theme="gnomes"] [data-seat-panel] {
+  background-color: rgb(14 34 26 / 0.6);
+  outline: 1.5px dashed rgb(247 238 220 / 0.32);
+  outline-offset: -5px;
+}
+[data-theme="gnomes"] .btn-pass { --edge: #B9AC8E; }
+[data-theme="gnomes"] .tichu-badge-grand { background-color: #24478F; box-shadow: 0 2px 0 #152C5E; }
+/* Full-face cards: the art carries its own felt, stitched edge and rounded
+   (transparent) corners, so the card box adds only the shadow. */
+[data-theme="gnomes"] .card.card-face {
+  background: none;
+  border-radius: 6.5% / 4.33%;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.35), -2px 0 4px -2px rgb(0 0 0 / 0.35), 0 5px 10px -3px rgb(0 0 0 / 0.55);
+}
+[data-theme="gnomes"] .card.card-face:hover {
+  box-shadow: 0 2px 2px rgb(0 0 0 / 0.3), 0 10px 16px -6px rgb(0 0 0 / 0.6);
+}
+[data-theme="gnomes"] .card.card-face.selected {
+  box-shadow: 0 0 0 3px rgb(var(--c-ochre)), 0 0 16px rgb(var(--c-ochre) / 0.55), 0 14px 20px -6px rgb(0 0 0 / 0.6);
+}
+[data-theme="gnomes"] .card-back {
+  background-image: url('/cards/gnomes/back.svg');
+  background-size: 100% 100%;
+  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.55);
+}
+/* The Dragon's flight path and the Dog's paw prints in bell gold and snow. */
+[data-theme="gnomes"] .dragon-arc { stroke: rgb(var(--c-ochre)); }
+[data-theme="gnomes"] .dragon-arc-head { fill: rgb(var(--c-ochre)); }
+[data-theme="gnomes"] .paw-print-ink { fill: rgb(var(--c-cream)); opacity: 0.55; }
+
 /* Animations */
 @keyframes slide-up {
   from { transform: translateY(20px); opacity: 0; }
@@ -642,6 +693,7 @@ h1, h2, h3 {
 [data-theme="baroque"] { --phoenix-glow: 255 176 64; }
 [data-theme="magic"] { --phoenix-glow: 255 150 40; }
 [data-theme="kids-table"] { --phoenix-glow: 255 170 30; }
+[data-theme="gnomes"] { --phoenix-glow: 255 176 64; }
 @keyframes phoenix-glow {
   0%, 100% {
     box-shadow:

@@ -58,9 +58,15 @@ export default function ThemeGallery({ value, onChange, compact, disabled }: {
   /** Read-only (non-organizers): only the chosen theme is highlighted. */
   disabled?: boolean;
 }) {
+  const themes = THEMES.filter(t => t.selectable || t.id === value);
+  // Past three, the full-size tiles take two rows, which are shorter: two
+  // columns (no lone tile on the second row) and slightly smaller cards.
+  const twoRows = themes.length > 3;
+  const columns = compact ? 'grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]'
+    : themes.length === 4 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]';
   return (
-    <div className={`grid gap-4 ${compact ? '' : 'h-full'} ${compact ? 'grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]' : 'grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]'}`} role="radiogroup" aria-label="Theme">
-      {THEMES.filter(t => t.selectable || t.id === value).map(t => {
+    <div className={`grid gap-4 ${compact ? '' : 'h-full'} ${columns}`} role="radiogroup" aria-label="Theme">
+      {themes.map(t => {
         const selected = value === t.id;
         return (
           <button
@@ -85,7 +91,7 @@ export default function ThemeGallery({ value, onChange, compact, disabled }: {
               }`}
             >
               <ThemeContext.Provider value={t.id}>
-                <div className={`relative flex-1 flex items-center justify-center pointer-events-none ${compact ? 'pt-2' : 'pt-4 scale-[1.2]'}`} aria-hidden="true">
+                <div className={`relative flex-1 flex items-center justify-center pointer-events-none ${compact ? 'pt-2' : twoRows ? 'pt-2' : 'pt-4 scale-[1.2]'}`} aria-hidden="true">
                   {compact ? <CompactFan theme={t.id} interactive={!disabled} /> : FAN.map((card, i) => (
                     <div
                       key={i}

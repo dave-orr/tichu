@@ -34,6 +34,7 @@ export type ChangelogEntry = {
 };
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  { pr: 161, mergedAt: '2026-12-25', kind: 'new', themes: 1, achievements: 1 },
   { pr: 160, mergedAt: '2026-12-21', kind: 'fixed', summary: 'Fixed stray "skipped" notices while a Mah Jong wish is chosen, players left stuck on a turn they can\'t play, and a few seat mix-ups when someone leaves' },
   { pr: 159, mergedAt: '2026-12-13', kind: 'new', achievements: 1, summary: 'A seasonal theme left the picker' },
   { pr: 158, mergedAt: '2026-12-06', kind: 'improved', summary: 'Passing: click a card in a pass slot, then another slot, to move it there (or swap the two)' },

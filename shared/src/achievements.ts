@@ -37,6 +37,7 @@ export type AchievementId =
   | 'trick-or-treat'
   | 'spellbound'
   | 'gobble-gobble'
+  | 'gnome-sweet-gnome'
   | 'rain-of-bombs'
   | 'buried';
 
@@ -145,6 +146,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'trick-or-treat', name: 'Trick or Treat', description: 'Finish a game on the Halloween table', newLogsOnly: true, once: true },
   { id: 'spellbound', name: 'Spellbound', description: 'Finish a game on the Magic table', newLogsOnly: true, once: true },
   { id: 'gobble-gobble', name: 'Gobble Gobble', description: "Finish a game at the Kids' Table", newLogsOnly: true, once: true },
+  { id: 'gnome-sweet-gnome', name: 'Gnome Sweet Gnome', description: 'Finish a game on the Gnomes table', newLogsOnly: true, once: true },
 ];
 
 /** The achievement every seat earns for finishing a game in each theme. */
@@ -155,6 +157,7 @@ export const THEME_ACHIEVEMENTS: Record<Theme, AchievementId> = {
   halloween: 'trick-or-treat',
   magic: 'spellbound',
   'kids-table': 'gobble-gobble',
+  gnomes: 'gnome-sweet-gnome',
 };
 
 export type AchievementCount = {
