@@ -3,6 +3,8 @@ import type { Card, NormalRank } from '@tichu/shared';
 import { RANK_NAMES, SPECIAL_NAMES } from '@tichu/shared';
 
 type Props = {
+  /** Phone layout: the counts in a tight block of small type. */
+  compact?: boolean;
   myHand: Card[];
   playedCards: Card[];
 };
@@ -10,7 +12,7 @@ type Props = {
 const RANKS: NormalRank[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 const SPECIALS = ['mahjong', 'dog', 'phoenix', 'dragon'] as const;
 
-export default function CardsSeen({ myHand, playedCards }: Props) {
+export default function CardsSeen({ myHand, playedCards, compact }: Props) {
   const remaining = useMemo(() => {
     // Count cards that are known (in your hand or played)
     const knownNormal: Record<number, number> = {};
@@ -43,6 +45,24 @@ export default function CardsSeen({ myHand, playedCards }: Props) {
 
     return { normalRemaining, specialRemaining };
   }, [myHand, playedCards]);
+
+  if (compact) {
+    // Phone: every count in one tight, wrapping block.
+    return (
+      <div className="bg-gray-800/70 rounded-lg px-2 py-1 text-[11px] leading-4 font-semibold flex flex-wrap justify-center gap-x-1.5" title="Cards not yet seen">
+        {remaining.normalRemaining.map(({ rank, remaining: count }) => (
+          <span key={rank} className={count === 0 ? 'text-gray-600' : count <= 2 ? 'text-yellow-400' : 'text-white'}>
+            {RANK_NAMES[rank]}:{count}
+          </span>
+        ))}
+        {remaining.specialRemaining.map(({ name, remaining: count }) => (
+          <span key={name} className={count === 0 ? 'text-gray-600' : 'text-white'}>
+            {SPECIAL_NAMES[name]}:{count}
+          </span>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="bg-gray-800/80 rounded-lg p-2 text-2xl">

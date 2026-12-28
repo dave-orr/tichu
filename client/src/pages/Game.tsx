@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type CSSProperties } from 'react';
 import { Card as CardType, cardId, identifyCombo, canBeat, isBomb, Seat, getTeamForSeat, canPlayWishedRankFromHand, partnerOutBeforeThisTrick, phoenixStraightChoices, RANK_NAMES, getPartnerSeat, getScreenLeftSeat, getScreenRightSeat, playsClockwiseOnScreen, comboLabel } from '@tichu/shared';
 import type { NormalCard } from '@tichu/shared';
 import type { useSocket } from '../hooks/useSocket.js';
@@ -12,7 +12,7 @@ import ConcedeOffer from '../components/ConcedeOffer.js';
 import RoundResults from '../components/RoundResults.js';
 import UserStats from '../components/UserStats.js';
 import CardsSeen from '../components/CardsSeen.js';
-import GameAnnouncements, { useGameEvents, seatEvents } from '../components/GameAnnouncement.js';
+import GameAnnouncements, { useGameEvents, seatEvents, SeatBubbles } from '../components/GameAnnouncement.js';
 import PlayerPanel from '../components/PlayerPanel.js';
 import InvitePanel from '../components/InvitePanel.js';
 import TichuBadge, { type TichuStatus } from '../components/TichuBadge.js';
@@ -22,6 +22,13 @@ import type { Combo, NormalRank } from '@tichu/shared';
 import HandReview from '../components/HandReview.js';
 import GameAnalysis from '../components/GameAnalysis.js';
 import OpenHand from '../components/OpenHand.js';
+import CompactHand from '../components/compact/CompactHand.js';
+import CompactSeat from '../components/compact/CompactSeat.js';
+import CompactTrick from '../components/compact/CompactTrick.js';
+import { CardFan } from '../components/compact/CardFan.js';
+import DesktopCanvas from '../components/compact/DesktopCanvas.js';
+import CompactScoreBar from '../components/compact/CompactScoreBar.js';
+import { COMPACT_DESIGN_WIDTH, useCompactLayout } from '../layout.js';
 
 import PassingPhase from '../components/PassingPhase.js';
 import type { PassRecord } from '../components/PassingPhase.js';
@@ -36,6 +43,7 @@ type Props = {
 
 export default function Game({ socket, auth }: Props) {
   const { gameState, needMahJongWish, roundResult, autoSkippedSeat, disconnectedSeats } = socket;
+  const compact = useCompactLayout();
   const [selectedCards, setSelectedCards] = useState<Set<string>>(new Set());
   const [passRecord, setPassRecord] = useState<PassRecord | null>(null);
   const [bombMode, setBombMode] = useState(false);
@@ -311,7 +319,7 @@ export default function Game({ socket, auth }: Props) {
   // rendering the cleared plays while they fly toward the winner's seat,
   // instead of having them blink out. useLayoutEffect so the sweep state is
   // set before the empty-trick frame paints (no flicker).
-  const [sweep, setSweep] = useState<{ plays: Record<Seat, CardType[]>; winner: Seat; combo: Combo | null } | null>(null);
+  const [sweep, setSweep] = useState<{ plays: Record<Seat, CardType[]>; ordered: { seat: Seat; cards: CardType[] }[]; winner: Seat; combo: Combo | null } | null>(null);
   const sweepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (sweepTimerRef.current) clearTimeout(sweepTimerRef.current); }, []);
   const lastTrickRef = useRef<{ plays: { seat: Seat; cards: CardType[] }[]; combo: Combo | null; winner: Seat | null }>({ plays: [], combo: null, winner: null });
@@ -325,7 +333,7 @@ export default function Game({ socket, auth }: Props) {
     if (gameState.currentTrickPlays.length === 0 && last.plays.length > 0 && last.winner !== null) {
       const bySeat: Record<Seat, CardType[]> = { 0: [], 1: [], 2: [], 3: [] };
       for (const p of last.plays) bySeat[p.seat] = p.cards;
-      setSweep({ plays: bySeat, winner: last.winner, combo: last.combo });
+      setSweep({ plays: bySeat, ordered: last.plays, winner: last.winner, combo: last.combo });
       if (sweepTimerRef.current) clearTimeout(sweepTimerRef.current);
       sweepTimerRef.current = setTimeout(() => setSweep(null), 700);
       last.winner = null;
@@ -333,6 +341,19 @@ export default function Game({ socket, auth }: Props) {
     last.plays = [...gameState.currentTrickPlays];
     last.combo = gameState.currentTrick;
   }, [gameState]);
+
+  // The compact table's trick shrinks to the room it has (phones vary in
+  // height, and the passed-cards and cards-left rows take some of it).
+  const [trickAreaHeight, setTrickAreaHeight] = useState(400);
+  const trickAreaObserver = useRef<ResizeObserver | null>(null);
+  const trickAreaRef = useCallback((el: HTMLDivElement | null) => {
+    trickAreaObserver.current?.disconnect();
+    trickAreaObserver.current = null;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setTrickAreaHeight(el.clientHeight));
+    observer.observe(el);
+    trickAreaObserver.current = observer;
+  }, []);
 
   // Detect if player has any bomb available in hand
   const hasBombInHand = useMemo(() => {
@@ -522,24 +543,26 @@ export default function Game({ socket, auth }: Props) {
 
   // What you've selected, and whether it plays — live feedback so the Play
   // button's disabled state is never the only signal.
+  // Status / preview text size: the compact layout's line is under the hand.
+  const statusText = compact ? 'text-[15px] leading-snug' : 'text-2xl';
   const selectedComboPreview = (() => {
     if (selectedCardList.length === 0) return null;
-    if (!selectedCombo) return <span className="text-2xl text-red-300">Not a valid combo</span>;
+    if (!selectedCombo) return <span className={`${statusText} text-red-300`}>Not a valid combo</span>;
     const label = comboLabel(selectedCombo);
-    if (currentTrick === null) return <span className="text-2xl text-green-300">{label} ✓</span>;
+    if (currentTrick === null) return <span className={`${statusText} text-green-300`}>{label} ✓</span>;
     if (canBeat(currentTrick, selectedCombo)) {
-      return <span className="text-2xl text-green-300">{label} ✓ — beats {comboLabel(currentTrick)}</span>;
+      return <span className={`${statusText} text-green-300`}>{label} ✓ — beats {comboLabel(currentTrick)}</span>;
     }
-    return <span className="text-2xl text-amber-300">{label} — doesn't beat {comboLabel(currentTrick)}</span>;
+    return <span className={`${statusText} text-amber-300`}>{label} — doesn't beat {comboLabel(currentTrick)}</span>;
   })();
 
   const statusContent = (() => {
-    if (bombMode) return <span className="text-2xl text-red-400 font-bold">Select your bomb cards</span>;
+    if (bombMode) return <span className={`${statusText} text-red-400 font-bold`}>Select your bomb cards</span>;
     if (gameState.trickCountdown && countdownRemaining !== null) {
       const duration = gameState.trickCountdown.durationMs ?? 3000;
       return (
-        <div className="min-w-[220px]">
-          <div className="text-2xl text-yellow-400">{playerNames[gameState.trickCountdown.winner]} wins the trick</div>
+        <div className={compact ? "w-full" : "min-w-[220px]"}>
+          <div className={`${statusText} text-yellow-400`}>{playerNames[gameState.trickCountdown.winner]} wins the trick</div>
           <div className="h-1.5 mt-1 bg-gray-700 rounded overflow-hidden">
             <div className="h-full bg-yellow-400 rounded" style={{ width: `${(countdownRemaining / duration) * 100}%` }} />
           </div>
@@ -550,7 +573,7 @@ export default function Game({ socket, auth }: Props) {
       if (concedeOffer.by === mySeat) {
         return (
           <span className="flex items-center gap-3">
-            <span className="text-2xl text-yellow-400 animate-pulse">Waiting for opponents to accept your concession…</span>
+            <span className={`${statusText} text-yellow-400 animate-pulse`}>Waiting for opponents to accept your concession…</span>
             <button
               onClick={socket.withdrawConcede}
               className="shrink-0 py-1 px-3 bg-gray-600 hover:bg-gray-500 rounded-lg text-base transition-colors"
@@ -560,19 +583,19 @@ export default function Game({ socket, auth }: Props) {
           </span>
         );
       }
-      return <span className="text-2xl text-yellow-400">{playerNames[concedeOffer.by]} offered to concede…</span>;
+      return <span className={`${statusText} text-yellow-400`}>{playerNames[concedeOffer.by]} offered to concede…</span>;
     }
     if (gameState.bombWindow) {
-      return <span className="text-2xl text-red-400 font-bold animate-pulse">A player is considering a bomb…</span>;
+      return <span className={`${statusText} text-red-400 font-bold animate-pulse`}>A player is considering a bomb…</span>;
     }
     if (selectedComboPreview) return selectedComboPreview;
     if (isMyTurn && mustPlayWish && gameState.mahJongWish) {
-      return <span className="text-2xl text-yellow-400">You must play a {RANK_NAMES[gameState.mahJongWish]}!</span>;
+      return <span className={`${statusText} text-yellow-400`}>You must play a {RANK_NAMES[gameState.mahJongWish]}!</span>;
     }
-    if (myPlayer.isOut) return <span className="text-2xl text-gray-500 italic">You're out</span>;
+    if (myPlayer.isOut) return <span className={`${statusText} text-gray-500 italic`}>You're out</span>;
     if (!isMyTurn) {
       return (
-        <span className="text-2xl text-gray-400">
+        <span className={`${statusText} text-gray-400`}>
           {passQueued ? `Auto-pass queued — waiting for ${playerNames[turnIndex]}…` : `Waiting for ${playerNames[turnIndex]}…`}
         </span>
       );
@@ -707,6 +730,7 @@ export default function Game({ socket, auth }: Props) {
     return (
       <div className="h-full relative">
         {roomMenu}
+        <DesktopCanvas>
         <HandReview
           review={gameState.review}
           mySeat={mySeat}
@@ -718,13 +742,28 @@ export default function Game({ socket, auth }: Props) {
           onEnd={socket.endReview}
           onShowResults={() => setReviewHidden(true)}
         />
+        </DesktopCanvas>
       </div>
     );
   }
 
   // Learning mode: the other three hands, face up, above the deal / pass
   // screens (the play screen shows them by each seat instead).
-  const openHandsStrip = gameState.openHands && (
+  const openHandsStrip = gameState.openHands && compact ? (
+    <div className="shrink-0 flex flex-col gap-0.5 px-2 pt-14">
+      {[relativeSeats[3], relativeSeats[2], relativeSeats[1]].map(seat => (
+        <div key={seat} className="flex items-center gap-2 h-[58px]">
+          <span className="w-16 shrink-0 flex items-center text-xs font-semibold text-cream/70 [&_.tichu-badge]:text-[10px]">
+            <PlayerName name={playerNames[seat]} />
+            <TichuBadge call={players[seat].tichuCall} />
+          </span>
+          <div className="origin-left scale-[0.6]">
+            <OpenHand cards={gameState.openHands![seat]} maxWidth={(COMPACT_DESIGN_WIDTH - 96) / 0.6} />
+          </div>
+        </div>
+      ))}
+    </div>
+  ) : gameState.openHands && (
     <div className="shrink-0 flex justify-center gap-6 px-2 pt-3 pb-1">
       {[relativeSeats[3], relativeSeats[2], relativeSeats[1]].map(seat => {
         // A Grand Tichu (or an early Tichu) is marked by the name, and a
@@ -835,34 +874,9 @@ export default function Game({ socket, auth }: Props) {
     );
   };
 
-  // Main playing phase
-  return (
-    <div className="h-full overflow-hidden flex flex-col relative">
-      {/* Score box — top left. Capped short of the partner panel (centred,
-          440px wide) so long team names (bots' "… (AI)") wrap instead. */}
-      <div className="absolute top-2 left-2 z-10 max-w-[max(16rem,calc(50vw-236px))]">
-        <ScoreBoard gameState={gameState} />
-      </div>
-
-      {/* Once the game is over, always offer a way back to the lobby — even if
-          the results modal was dismissed (e.g. by a page reload, which drops the
-          modal but leaves the room in its finished state). */}
-      {phase === 'gameEnd' && (
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20">
-          <button
-            onClick={socket.resetRoom}
-            className="btn btn-pass py-2 px-6 text-base"
-          >
-            Back to Lobby
-          </button>
-        </div>
-      )}
-
-      {roomMenu}
-
-      {/* Announcements overlay */}
-      <GameAnnouncements events={gameEvents} table />
-
+  // Dialogs over the table, the same in both layouts.
+  const modals = (
+    <>
       {/* Modals */}
       {(needMahJongWish || (gameState.mahJongWishPending && gameState.lastPlayedBy === mySeat)) && (
         <MahJongWish onWish={socket.mahJongWish} />
@@ -922,6 +936,331 @@ export default function Game({ socket, auth }: Props) {
           onClose={() => setShowStatsModal(false)}
         />
       )}
+
+    </>
+  );
+
+  if (compact) {
+    const W = COMPACT_DESIGN_WIDTH;
+    // Where each seat sits on the compact screen, for the trick's flight to its winner.
+    const COMPACT_SWEEP: Record<number, [number, number]> = { 0: [0, 330], 1: [140, -230], 2: [0, -280], 3: [-140, -230] };
+    const trickPlays = currentTrickPlays.length > 0 ? currentTrickPlays : (sweep?.ordered ?? []);
+    const trickSweep = currentTrickPlays.length === 0 && sweep
+      ? { x: COMPACT_SWEEP[relOf(sweep.winner)][0], y: COMPACT_SWEEP[relOf(sweep.winner)][1] }
+      : null;
+    const seatChip = (rel: 1 | 2 | 3, bubbleSide: 'above' | 'below' | 'left' | 'right', bubblesAlignEnd?: boolean) => {
+      const seat = relativeSeats[rel];
+      return (
+        <CompactSeat
+          player={players[seat]}
+          seat={seat}
+          isCurrentTurn={turnIndex === seat && phase === 'playing'}
+          tichuStatus={tichuStatusFor(players[seat])}
+          passed={gameState.passedSeats.includes(seat)}
+          isTopOfTrick={lastPlayedBy === seat && currentTrickPlays.length > 0}
+          label={rel === 2 ? 'Partner' : undefined}
+          showPoints={gameState.settings.countPoints}
+          disconnected={disconnectedSeats.includes(seat)}
+          announcements={seatEvents(gameEvents, seat)}
+          bubbleSide={bubbleSide}
+          bubblesAlignEnd={bubblesAlignEnd}
+        />
+      );
+    };
+    const miniCard = (card: CardType, title: string, fadeWhenPlayed: boolean) => {
+      const played = fadeWhenPlayed && gameState.playedCards.some(c => cardId(c) === cardId(card));
+      return (
+        <div key={cardId(card)} title={played ? `${title} — played` : title} className={`transition-[filter,opacity] duration-300 ${played ? 'grayscale opacity-40' : ''}`}>
+          <CardFan cards={[card]} combo={null} cardW={30} maxWidth={30} glow={false} />
+        </div>
+      );
+    };
+    const myTab = isMyTurn ? null
+      : myPlayer.isOut ? <span className="bg-sap text-white">Out{myPlayer.outOrder ? ` · ${['', '1st', '2nd', '3rd', '4th'][myPlayer.outOrder]}` : ''}</span>
+        : gameState.passedSeats.includes(mySeat) ? <span className="bg-gray-800 text-cream/75 ring-1 ring-cream/20">Passed</span>
+          : lastPlayedBy === mySeat && currentTrickPlays.length > 0 ? <span className="bg-cream text-ink">On top</span>
+            : null;
+    return (
+      <div className="h-full overflow-hidden flex flex-col relative">
+        {roomMenu}
+        <GameAnnouncements events={gameEvents} table />
+        {modals}
+
+        {/* Top bar: score, and the way back once the game is over. The gear
+            (roomMenu) sits in the corner to its right. */}
+        <div className="shrink-0 flex items-center gap-2 pl-2 pr-[112px] pt-2 min-h-[52px]">
+          <CompactScoreBar gameState={gameState} />
+          {phase === 'gameEnd' && (
+            <button onClick={socket.resetRoom} className="btn btn-pass ml-auto py-2 px-3 text-sm whitespace-nowrap">
+              Back to Lobby
+            </button>
+          )}
+        </div>
+
+        {/* The table: the other three along the top (partner in the middle,
+            raised; the opponents on their own sides), the trick below. */}
+        <div className="flex-1 min-h-0 flex flex-col px-2">
+          <div className="shrink-0 relative h-[124px] mt-2">
+            <div className="absolute left-0 top-[40px]">{seatChip(3, 'below')}</div>
+            <div className="absolute left-1/2 -translate-x-1/2 top-0">{seatChip(2, 'below')}</div>
+            <div className="absolute right-0 top-[40px]">{seatChip(1, 'below', true)}</div>
+          </div>
+
+          {gameState.openHands && (
+            <div className="shrink-0 flex flex-col gap-0.5 mt-2">
+              {[relativeSeats[3], relativeSeats[2], relativeSeats[1]].map(seat => (
+                <div key={seat} className="flex items-center gap-2 h-[58px]">
+                  <PlayerName name={playerNames[seat]} className="w-16 shrink-0 text-xs font-semibold text-cream/70" />
+                  <div className="origin-left scale-[0.6]">
+                    <OpenHand cards={gameState.openHands![seat]} maxWidth={(W - 96) / 0.6} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div ref={trickAreaRef} className="flex-1 min-h-0 relative flex flex-col items-center justify-center">
+            {/* The wish waits in the corner, out of the trick's way. */}
+            <div className="absolute left-0 top-1 z-10 origin-top-left scale-75">
+              <WishDisplay wish={gameState.mahJongWish} />
+            </div>
+            {trickPlays.length > 0 ? (
+              <CompactTrick
+                plays={trickPlays}
+                combo={currentTrickPlays.length > 0 ? currentTrick : (sweep?.combo ?? null)}
+                names={playerNames}
+                width={W - 16}
+                height={trickAreaHeight}
+                sweepOffset={trickSweep}
+              />
+            ) : phase === 'playing' && (
+              <div className="font-display text-xl text-cream/45 italic">
+                {turnIndex === mySeat ? 'Your lead' : `${playerNames[turnIndex]} to lead`}
+              </div>
+            )}
+            <div
+              className="absolute bottom-1 right-1 text-2xl leading-none text-cream/25 select-none"
+              title={playsClockwiseOnScreen(gameState.settings) ? 'Play passes clockwise' : 'Play passes counterclockwise'}
+              aria-hidden="true"
+            >
+              {playsClockwiseOnScreen(gameState.settings) ? '↻' : '↺'}
+            </div>
+          </div>
+
+          {/* The cards that changed hands in the pass, small: received on
+              the left, passed on the right, each left / partner / right. */}
+          {(showReceived || showPassed) && (
+            <div className="shrink-0 flex justify-center gap-6 pb-1">
+              {showReceived && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-cream/45">Got</span>
+                  {[receivedByRel.left, receivedByRel.partner, receivedByRel.right].map(rc => rc && miniCard(rc.card, `Received from ${playerNames[rc.fromSeat]}`, false))}
+                </div>
+              )}
+              {showPassed && passRecord && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-cream/45">Gave</span>
+                  {(mirroredTable
+                    ? [passRecord.right, passRecord.partner, passRecord.left]
+                    : [passRecord.left, passRecord.partner, passRecord.right]).map(p => miniCard(p.card, `Passed to ${p.playerName}`, true))}
+                </div>
+              )}
+            </div>
+          )}
+          {gameState.settings.cardsSeen && phase === 'playing' && (
+            <div className="shrink-0 pb-1">
+              <CardsSeen myHand={myHand} playedCards={gameState.playedCards} compact />
+            </div>
+          )}
+        </div>
+
+        {/* Toast, under the score bar so it never covers the buttons. */}
+        {(toast || autoSkippedSeat !== null || socket.concedeDeclined) && (
+          <div className="fixed top-16 inset-x-3 z-50 pointer-events-none flex justify-center">
+            <div className="toast-notification surface !bg-gray-900/95 text-cream px-4 py-2 text-base font-semibold text-center">
+              {socket.concedeDeclined
+                ? socket.concedeDeclined.seat === mySeat
+                  ? 'You declined the concession — play on'
+                  : `${playerNames[socket.concedeDeclined.seat]} declined the concession — play on`
+                : autoSkippedSeat !== null
+                ? autoSkippedSeat === mySeat
+                  ? 'Turn skipped — not enough cards'
+                  : `${playerNames[autoSkippedSeat]}'s turn skipped — not enough cards`
+                : toast}
+            </div>
+          </div>
+        )}
+
+        {/* You: your seat strip, hand, what's selected, and the buttons. */}
+        <div className={`shrink-0 relative px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-black/25 border-t border-cream/10 rounded-t-2xl ${isMyTurn ? 'my-turn-glow' : ''}`}>
+          <div className="flex items-center gap-2 min-h-[34px]">
+            <div
+              data-seat-panel={mySeat}
+              className="relative flex items-center gap-2 min-w-0 rounded-full pl-1 pr-2 py-0.5"
+            >
+              {isMyTurn ? (
+                <span className="shrink-0 rounded-full bg-ochre px-3 py-0.5 font-display font-semibold text-ink text-[17px] shadow-[0_2px_0_rgb(var(--c-ochre-dark))]">
+                  Your turn!
+                </span>
+              ) : (
+                <PlayerName name={myPlayer.name} className="font-display font-semibold text-[17px] text-cream" />
+              )}
+              <span className="shrink-0 flex items-center [&_.tichu-badge]:text-[11px] [&_.tichu-badge]:px-1 [&_.text-2xl]:text-base">
+                <TichuBadge call={myPlayer.tichuCall} status={tichuStatusFor(myPlayer)} />
+              </span>
+              <span className="shrink-0 inline-flex items-center gap-1 text-[13px] font-bold text-cream/70" title="tricks won">
+                {myPlayer.trickCount} {myPlayer.trickCount === 1 ? 'trick' : 'tricks'}
+                {gameState.settings.countPoints && myPlayer.capturedPoints !== 0 && (
+                  <span className="text-good ml-1">{myPlayer.capturedPoints}p</span>
+                )}
+              </span>
+              {myTab && (
+                <span className="shrink-0 [&>span]:inline-block [&>span]:rounded-full [&>span]:px-2 [&>span]:py-px [&>span]:text-[10px] [&>span]:font-extrabold [&>span]:uppercase [&>span]:tracking-[0.12em]">
+                  {myTab}
+                </span>
+              )}
+              <SeatBubbles events={seatEvents(gameEvents, mySeat)} side="above" />
+            </div>
+            {/* Secondary actions, out of the way of Play and Pass. */}
+            {phase === 'playing' && !bombMode && (
+              <div className="ml-auto flex items-center gap-1.5">
+                {partnerIsOut && (
+                  <button onClick={() => setShowConcedeConfirm(true)} className="btn btn-quiet py-1.5 px-2.5 text-xs">
+                    Concede
+                  </button>
+                )}
+                {hasBombInHand && (
+                  <button
+                    onClick={enterBombMode}
+                    disabled={bombDisabled}
+                    title={bombDisabled ? 'Wait for a card to be played' : undefined}
+                    className="btn btn-bomb py-1.5 px-3 text-sm"
+                  >
+                    Bomb!
+                  </button>
+                )}
+                {canCallTichu && (
+                  <button onClick={handleTichuClick} className="btn btn-tichu py-1.5 px-3 text-sm">
+                    Call Tichu!
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <CompactHand
+            cards={myHand}
+            selectedCards={selectedCards}
+            onToggleCard={toggleCard}
+            disabled={phase !== 'playing'}
+            width={W - 16}
+            tags={receivedTags}
+          />
+
+          {phase === 'playing' && (
+            <div className="relative">
+              {showPhoenixChoice && phoenixChoice && (
+                <div className="surface !bg-gray-900/95 absolute bottom-full inset-x-0 mb-2 z-30 p-3 flex flex-col gap-2">
+                  <span className="text-base text-cream text-center">Play the Phoenix as</span>
+                  <div className="flex gap-2">
+                    {[
+                      { as: phoenixChoice.lowAs, from: phoenixChoice.lowAs, to: phoenixChoice.highAs - 1 },
+                      { as: phoenixChoice.highAs, from: phoenixChoice.lowAs + 1, to: phoenixChoice.highAs },
+                    ].map(({ as, from, to }) => (
+                      <button key={as} onClick={() => handlePlay(as)} className="btn btn-primary flex-1 py-2 text-base">
+                        {RANK_NAMES[as]}{' '}
+                        <span className="font-semibold opacity-75">({RANK_NAMES[from as NormalRank]}–{RANK_NAMES[to as NormalRank]})</span>
+                      </button>
+                    ))}
+                    <button onClick={() => setShowPhoenixChoice(false)} className="btn btn-quiet py-2 px-3 text-base">Cancel</button>
+                  </div>
+                </div>
+              )}
+              {showTichuConfirm && canCallTichu && (
+                <ConfirmPopover
+                  compact
+                  message={`${players.filter(p => p.seat !== mySeat && p.tichuCall !== 'none').map(p =>
+                    `${p.name} called ${p.tichuCall === 'grand' ? 'Grand Tichu' : 'Tichu'}`).join(', ')}. Still call?`}
+                  confirmLabel="Yes, Call Tichu!"
+                  confirmClass="btn-tichu"
+                  onConfirm={() => { socket.callSmallTichu(); setShowTichuConfirm(false); }}
+                  onCancel={() => setShowTichuConfirm(false)}
+                />
+              )}
+              {showConcedeConfirm && partnerIsOut && (
+                <ConfirmPopover
+                  compact
+                  message="Offer to concede? If your opponents accept, the round ends and your hand goes to them."
+                  confirmLabel="Offer to Concede"
+                  confirmClass="btn-bomb"
+                  onConfirm={handleConcede}
+                  onCancel={() => setShowConcedeConfirm(false)}
+                />
+              )}
+              <div className="min-h-[22px] flex items-center justify-center text-center px-1">{statusContent}</div>
+              <div
+                className={`mt-1 flex gap-2 rounded-xl ${urgencyFlashing ? 'urgency-flash' : ''}`}
+                style={urgencyGlowStyle}
+              >
+                {bombMode ? (
+                  <>
+                    <button onClick={cancelBombMode} className="btn btn-quiet flex-1 py-3 text-lg">Cancel</button>
+                    <button onClick={confirmBomb} disabled={!canBombNow} className="btn btn-bomb flex-[1.4] py-3 text-lg">Confirm Bomb</button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={handlePassClick}
+                      disabled={passDisabled}
+                      title={passTitle}
+                      className={`btn flex-1 py-3 text-lg ${passQueued ? 'btn-primary' : 'btn-pass'}`}
+                    >
+                      {passQueued ? 'Pass ✓' : isMyTurn || currentTrick === null ? 'Pass' : 'Pass next'}
+                    </button>
+                    <button onClick={() => handlePlay()} disabled={!canPlayNow} className="btn btn-play flex-[1.4] py-3 text-lg">
+                      Play
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <EventLog entries={logEntries} />
+      </div>
+    );
+  }
+
+  // Main playing phase
+  return (
+    <div className="h-full overflow-hidden flex flex-col relative">
+      {/* Score box — top left. Capped short of the partner panel (centred,
+          440px wide) so long team names (bots' "… (AI)") wrap instead. */}
+      <div className="absolute top-2 left-2 z-10 max-w-[max(16rem,calc(50vw-236px))]">
+        <ScoreBoard gameState={gameState} />
+      </div>
+
+      {/* Once the game is over, always offer a way back to the lobby — even if
+          the results modal was dismissed (e.g. by a page reload, which drops the
+          modal but leaves the room in its finished state). */}
+      {phase === 'gameEnd' && (
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20">
+          <button
+            onClick={socket.resetRoom}
+            className="btn btn-pass py-2 px-6 text-base"
+          >
+            Back to Lobby
+          </button>
+        </div>
+      )}
+
+      {roomMenu}
+
+      {/* Announcements overlay */}
+      <GameAnnouncements events={gameEvents} table />
+
+      {modals}
 
       {/* Table: partner (top), left/right opponents (middle), me (bottom) —
           each panel shows the player's info and their last play together so the
@@ -1257,13 +1596,25 @@ export default function Game({ socket, auth }: Props) {
 }
 
 /** Small confirm dialog floated above the action bar so it never shifts layout. */
-function ConfirmPopover({ message, confirmLabel, confirmClass, onConfirm, onCancel }: {
+function ConfirmPopover({ message, confirmLabel, confirmClass, onConfirm, onCancel, compact }: {
+  compact?: boolean;
   message: string;
   confirmLabel: string;
   confirmClass: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  if (compact) {
+    return (
+      <div className="surface !bg-gray-900/95 absolute bottom-full inset-x-0 mb-2 z-30 p-3 flex flex-col gap-2">
+        <span className="text-base text-cream">{message}</span>
+        <div className="flex gap-2">
+          <button onClick={onCancel} className="btn btn-quiet flex-1 py-2 text-base">Cancel</button>
+          <button onClick={onConfirm} className={`btn flex-[1.4] py-2 text-base ${confirmClass}`}>{confirmLabel}</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="surface !bg-gray-900/95 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 max-w-3xl px-4 py-3 flex items-center gap-3">
       <span className="text-2xl text-cream">{message}</span>

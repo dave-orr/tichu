@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Card as CardType, cardId, getLeftSeat, getPartnerSeat, getRightSeat, Seat } from '@tichu/shared';
 import CardComponent from './Card.js';
 import Hand from './Hand.js';
+import CompactHand from './compact/CompactHand.js';
+import { CardFan } from './compact/CardFan.js';
+import { COMPACT_DESIGN_WIDTH, useCompactLayout } from '../layout.js';
 
 /** Who a card goes to: `left` is always seat +3 and `right` seat +1, wherever the table draws them. */
 type PassTarget = 'left' | 'partner' | 'right';
@@ -187,6 +190,65 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
   };
 
   const allSelected = selections.left && selections.partner && selections.right;
+  const compact = useCompactLayout();
+
+  if (compact) {
+    // Phone: tap cards to fill the three slots (opponents first, then
+    // partner); tap a filled slot, then another, to swap. No drag and drop.
+    const slotName = { left: leftSeat, partner: partnerSeat, right: rightSeat };
+    return (
+      <div className="flex-1 flex flex-col gap-3">
+        <div className="mt-auto text-center">
+          <h3 className="text-[26px] leading-tight font-bold text-yellow-400">Pass Cards</h3>
+          <p className="text-sm text-gray-300">
+            {pickedSlot ? 'Tap another slot to move the card there' : 'Tap a card for each player'}
+          </p>
+        </div>
+        <div className="flex justify-center items-end gap-3">
+          {([screenLeft, 'partner', screenRight] as PassTarget[]).map(target => (
+            <button
+              key={target}
+              type="button"
+              onClick={() => handleSlotClick(target)}
+              className={`flex flex-col items-center gap-1 rounded-xl p-1.5 transition-colors ${
+                currentTarget === target && !allSelected ? 'bg-yellow-600/25 ring-2 ring-yellow-500' : ''
+              } ${target === 'partner' ? '-translate-y-2' : ''}`}
+            >
+              <span className={`flex items-center gap-0.5 max-w-[100px] text-sm font-bold ${target === 'partner' ? 'text-yellow-400' : 'text-white'}`}>
+                {target === screenLeft && <span aria-hidden="true">←</span>}
+                <span className="truncate">{playerNames[slotName[target]]}</span>
+                {target === screenRight && <span aria-hidden="true">→</span>}
+              </span>
+              {selections[target] ? (
+                <div className={`rounded-lg ${pickedSlot === target ? 'ring-[3px] ring-ochre' : ''}`}>
+                  <CardFan cards={[selections[target]!]} combo={null} cardW={68} maxWidth={68} glow={false} />
+                </div>
+              ) : (
+                <div className="w-[68px] h-[102px] border-2 border-dashed border-gray-500 rounded-[10px] flex items-center justify-center text-gray-500 text-xl">
+                  ?
+                </div>
+              )}
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={() => allSelected && onPass(selections.left!, selections.partner!, selections.right!)}
+          disabled={!allSelected}
+          className="btn btn-primary w-full max-w-xs mx-auto py-3 text-lg"
+        >
+          Confirm Pass
+        </button>
+        <div className="mt-auto">
+          <CompactHand
+            cards={hand}
+            selectedCards={selectedIds}
+            onToggleCard={handleCardClick}
+            width={COMPACT_DESIGN_WIDTH - 16}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

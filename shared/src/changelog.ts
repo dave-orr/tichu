@@ -34,6 +34,7 @@ export type ChangelogEntry = {
 };
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  { pr: 165, mergedAt: '2026-12-28', kind: 'improved', summary: 'A table made for phones: held upright, the game now has its own layout with readable seats, the trick in the middle, your hand in two easy-to-tap rows and full-size Play and Pass buttons' },
   { pr: 164, mergedAt: '2026-12-28', kind: 'improved', summary: 'AI analysis now lists significant departures from AI play, and says plainly that the numbers are the AI\'s own estimates' },
   { pr: 163, mergedAt: '2026-12-28', kind: 'internal', summary: 'Ready for more tables: a cap on tables per network, idle tables closed when the server fills up, and AI reviews yield to live games' },
   { pr: 162, mergedAt: '2026-12-28', kind: 'new', summary: 'AI analysis of your play: after a game, or for any game in your history, see where the AI would have played differently and how much it changes your chances of winning' },
