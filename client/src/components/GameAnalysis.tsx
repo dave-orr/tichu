@@ -81,7 +81,7 @@ export default function GameAnalysis({ gameId, subtitle, onClose }: Props) {
     setOpen({
       hand: d.hand,
       step: frameBefore(frames, d.decision),
-      caption: `${d.delta > 0 ? "AI's choice" : 'Your choice'}: ${pct(Math.abs(d.delta))} win chance`,
+      caption: `AI's estimate: ${pct(Math.abs(d.delta))} win chance for ${d.delta > 0 ? 'its pick' : 'your pick'}`,
     });
   }, []);
 
@@ -134,21 +134,22 @@ export default function GameAnalysis({ gameId, subtitle, onClose }: Props) {
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <p className="text-2xl text-gray-200">
                 You chose as the AI would on <b>{summary.matched}</b> of {summary.decisions} decisions.
-                {summary.aiBetter.length + summary.playerBetter.length === 0 && ' No big disagreements: nicely played.'}
+                {summary.aiBetter.length + summary.playerBetter.length === 0 && ' No significant departures from AI play.'}
               </p>
               <ViewToggle view={view} onChange={setView} />
             </div>
 
             <Section
-              title="Where the AI would have done better"
-              empty="Nothing clear: wherever you and the AI differed, it's too close to call."
+              title="Significant departures from AI play"
+              hint="The AI rates its own pick higher here. That's its own estimate, not proof."
+              empty="None: wherever you and the AI differed, its estimate is too close to call."
               items={summary.aiBetter}
               onOpen={openRow}
             />
             {summary.playerBetter.length > 0 && (
               <Section
-                title="Where your choice beat the AI's"
-                hint="Worth a look: the AI may be wrong here."
+                title="Departures the AI rates in your favor"
+                hint="By the AI's own estimate, your pick did better than the one it would have made. Worth a look for AI mistakes."
                 items={summary.playerBetter}
                 onOpen={openRow}
               />
@@ -161,6 +162,7 @@ export default function GameAnalysis({ gameId, subtitle, onClose }: Props) {
               Listed: gaps of at least {MIN_DELTA}% that are at least {SIGNIFICANCE}× their ± (the uncertainty from the guesses).
               {summary.close > 0 && ` ${summary.close} other difference${summary.close === 1 ? ' was' : 's were'} too close to call.`}
               {summary.skipped > 0 && ` ${summary.skipped} hand${summary.skipped === 1 ? '' : 's'} couldn't be analysed (played before hands were recorded move by move, or missing a pass).`}
+              {' '}These are the AI's own estimates, so they show where you departed from its play, not who was right.
               {' '}Tichu calls and out-of-turn bombs aren't graded.
             </p>
           </>
@@ -305,7 +307,7 @@ function Row({ d, onOpen }: { d: Disagreement; onOpen: () => void }) {
         <div className="text-right">
           <div className={`text-3xl font-extrabold tabular-nums ${good ? 'text-good' : 'text-sky-300'}`}>{pct(Math.abs(d.delta))}</div>
           <div className="text-lg text-gray-400 tabular-nums">±{d.se.toFixed(1)} · {pts(good ? -d.margin : d.margin)}</div>
-          <div className="text-base text-gray-500">{good ? 'for your choice' : "for the AI's"}</div>
+          <div className="text-base text-gray-500">{good ? 'AI rates yours higher' : 'AI rates its pick higher'}</div>
         </div>
       </button>
     </li>
