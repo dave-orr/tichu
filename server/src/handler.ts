@@ -1,5 +1,5 @@
 import { Server, Socket } from 'socket.io';
-import { toClientState, Seat, Card, NormalRank, GameSettings, RoundResult, InvitablePlayer, PartnerStats, RoomElos, PlayResult, GameSummary, GameHistoryRound, UserStats, TeamStats, Comeback, RoundLog, AchievementEvent, GameOutcome, achievementEvents, isThemeAchievement, forcedDragonRecipient, handReplayFromLog, engineRoundLog, type ReviewAi } from '@tichu/shared';
+import { toClientState, Seat, Card, NormalRank, GameSettings, RoundResult, InvitablePlayer, PartnerStats, RoomElos, PlayResult, GameSummary, GameHistoryRound, UserStats, TeamStats, Comeback, RoundLog, AchievementEvent, GameOutcome, achievementEvents, isThemeAchievement, forcedDragonRecipient, handReplayFromLog, engineRoundLog, type ReviewAi, type GameAnalysis } from '@tichu/shared';
 import {
   createRoom, joinRoom, reconnectToRoom, getDisconnectedSeats, getRoom, getRoomBySocket, removePlayer,
   leaveRoom, clearSocketUid, setRoomChangedCallback,
@@ -17,9 +17,10 @@ import {
 } from './rooms.js';
 import { isBotAvailable } from './botPresence.js';
 import { aiEngineAvailable, analyzeHand } from './aiEngine.js';
+import { requestGameAnalysis, replaysFromLogs, seatOfUid } from './gameAnalysis.js';
 import { persistRoom, deletePersistedRoom, loadPersistedRooms } from './persistence.js';
 import { verifyIdToken, firebaseAdmin } from './firebase.js';
-import { recordPlayedWith, buildRoundLog, saveRoundLog, saveGameSummary, fetchRecentGames, fetchGameHistory, fetchInvitableUsers, fetchPartnerStats, fetchTeamStats, fetchUserStats, fetchComebackRecord, fetchRoomElos, fetchHeadToHead, fetchHistoryAchievements, updateEloForGameEnd } from './stats.js';
+import { recordPlayedWith, buildRoundLog, saveRoundLog, loadGameRounds, saveGameSummary, fetchRecentGames, fetchGameHistory, fetchInvitableUsers, fetchPartnerStats, fetchTeamStats, fetchUserStats, fetchComebackRecord, fetchRoomElos, fetchHeadToHead, fetchHistoryAchievements, updateEloForGameEnd } from './stats.js';
 import {
   isValidCard, isValidCardArray, isValidSeat, isValidNormalRank,
   isValidPlayerName, isValidPassCards, sanitizeSettings,
@@ -636,6 +637,37 @@ export function setupHandlers(io: Server): Promise<void> {
       analyzeHand(log).then(settle, (e: Error) => settle({ status: 'error', message: e.message }));
     });
 
+    // AI analysis of a finished game, for the asking player's own seat: from
+    // the game-over screen (the table's game, any seated player, account or
+    // not) or from the history (a game the signed-in player took part in).
+    // Updates arrive as `game-analysis` events, the full answer once ready.
+    guarded(socket, 'analyze-game', ({ gameId }: { gameId: unknown }) => {
+      if (typeof gameId !== 'string' || !/^[\w-]{1,64}$/.test(gameId)) return;
+      const send = (analysis: GameAnalysis) => socket.emit('game-analysis', analysis);
+      const fail = (message: string) => send({ gameId, seat: 0, status: 'error', message, done: 0, total: 0, hands: [] });
+      const found = getRoomBySocket(socket.id);
+      if (found && found.room.state.phase === 'gameEnd' && found.room.accumulator.gameId === gameId) {
+        const { room, seat } = found;
+        if (room.state.settings.learningMode) return fail('Learning-mode games are practice, so they are not analysed');
+        const last = room.lastReplay;
+        const stop = requestGameAnalysis(gameId, seat, async () => replaysFromLogs(await loadGameRounds(null, gameId), last), send);
+        socket.once('disconnect', stop);
+        return;
+      }
+      const uid = getSocketUid(socket.id);
+      if (!uid) return fail('Sign in to analyse games from your history');
+      loadGameRounds(uid, gameId).then(logs => {
+        if (!logs) return fail('That game is not in your history');
+        const seat = seatOfUid(logs, uid);
+        if (seat == null) return fail('That game is not in your history');
+        const stop = requestGameAnalysis(gameId, seat, async () => replaysFromLogs(logs, null), send);
+        socket.once('disconnect', stop);
+      }).catch(err => {
+        console.error('Failed to load a game to analyse:', err);
+        fail('Could not load that game, try again');
+      });
+    });
+
     guarded(socket, 'review-step', ({ step }: { step: unknown }) => {
       const found = getRoomBySocket(socket.id);
       if (!found) return;
@@ -1171,7 +1203,8 @@ export function broadcastState(io: Server, room: Room): void {
     // a not-yet-authenticated socket must not wipe a previously-known uid.
     const uid = getSocketUid(socketId);
     if (uid) room.seatUids.set(seat, uid);
-    const clientState = { ...toClientState(room.state, seat), review: room.review, reviewAvailable: !!room.lastReplay, reviewAiAvailable: aiEngineAvailable() };
+    const analysisGameId = room.state.phase === 'gameEnd' && !room.state.settings.learningMode ? room.accumulator.gameId : undefined;
+    const clientState = { ...toClientState(room.state, seat), review: room.review, reviewAvailable: !!room.lastReplay, reviewAiAvailable: aiEngineAvailable(), analysisGameId };
     io.to(socketId).emit('game-state', { state: clientState, aiOpenSeats, disconnectedSeats, organizerSeat, botAvailable });
   }
   sseBroadcastCallback?.(room);

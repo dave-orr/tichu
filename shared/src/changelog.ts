@@ -34,6 +34,7 @@ export type ChangelogEntry = {
 };
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  { pr: 162, mergedAt: '2026-12-28', kind: 'new', summary: 'AI analysis of your play: after a game, or for any game in your history, see where the AI would have played differently and how much it changes your chances of winning' },
   { pr: 161, mergedAt: '2026-12-25', kind: 'new', themes: 1, achievements: 1 },
   { pr: 160, mergedAt: '2026-12-21', kind: 'fixed', summary: 'Fixed stray "skipped" notices while a Mah Jong wish is chosen, players left stuck on a turn they can\'t play, and a few seat mix-ups when someone leaves' },
   { pr: 159, mergedAt: '2026-12-13', kind: 'new', achievements: 1, summary: 'A seasonal theme left the picker' },

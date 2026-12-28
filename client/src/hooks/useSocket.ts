@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { ClientGameState, Card, NormalRank, Seat, GameSettings, InvitablePlayer, PartnerStats, RoundResult, RoomElos, EloUpdate, HeadToHead, GameSummary, GameHistoryRound, UserStats, TeamStats, Comeback, AchievementEvent } from '@tichu/shared';
+import { ClientGameState, Card, NormalRank, Seat, GameSettings, InvitablePlayer, PartnerStats, RoundResult, RoomElos, EloUpdate, HeadToHead, GameSummary, GameHistoryRound, UserStats, TeamStats, Comeback, AchievementEvent, GameAnalysis } from '@tichu/shared';
 import { getSessionId, saveRoom, loadRoom, clearRoom } from '../utils/session.js';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
@@ -22,6 +22,7 @@ export function useSocket(idToken: string | null, refreshToken?: () => Promise<s
   // can attempt to rejoin the seat we were in.
   const roomCodeRef = useRef<string | null>(loadRoom());
   const gameStateRef = useRef<ClientGameState | null>(null);
+  const analysisListenersRef = useRef(new Map<string, Set<(a: GameAnalysis) => void>>());
   const [connectionState, setConnectionState] = useState<ConnectionState>('disconnected');
   const [gameState, setGameState] = useState<ClientGameState | null>(null);
   const [roomCode, setRoomCode] = useState<string | null>(null);
@@ -130,6 +131,15 @@ export function useSocket(idToken: string | null, refreshToken?: () => Promise<s
       setIsOrganizer(isOrganizer);
       setRandomPartners(randomPartners);
       setRoomLost(false);
+    });
+
+    // Game analyses in progress or done: hand each update to whoever is watching that game.
+    socket.on('game-analysis', (analysis: GameAnalysis) => {
+      for (const l of analysisListenersRef.current.get(analysis.gameId) ?? []) l(analysis);
+    });
+    // The server forgets who was waiting when the connection drops: ask again.
+    socket.on('connect', () => {
+      for (const gameId of analysisListenersRef.current.keys()) socket.emit('analyze-game', { gameId });
     });
 
     // A review moved: only the step travels (the hand came with the state).
@@ -379,6 +389,22 @@ export function useSocket(idToken: string | null, refreshToken?: () => Promise<s
     socketRef.current?.emit('review-ai');
   }, []);
 
+  /**
+   * Ask for the AI analysis of a finished game (my seat): `onUpdate` hears
+   * progress, then the answer. Returns a function that stops listening.
+   */
+  const analyzeGame = useCallback((gameId: string, onUpdate: (a: GameAnalysis) => void) => {
+    const map = analysisListenersRef.current;
+    const set = map.get(gameId) ?? new Set();
+    set.add(onUpdate);
+    map.set(gameId, set);
+    socketRef.current?.emit('analyze-game', { gameId });
+    return () => {
+      set.delete(onUpdate);
+      if (set.size === 0) map.delete(gameId);
+    };
+  }, []);
+
   // Acknowledged requests never hang forever: a rate-limited or dropped event
   // produces no ack at all, which used to leave "Loading…" panels stuck.
   const ACK_TIMEOUT_MS = 10000;
@@ -532,6 +558,7 @@ export function useSocket(idToken: string | null, refreshToken?: () => Promise<s
     startReview,
     reviewStep,
     requestReviewAi,
+    analyzeGame,
     endReview,
     concede: concedeAction,
     respondConcede,

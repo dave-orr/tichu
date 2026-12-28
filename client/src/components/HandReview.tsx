@@ -23,6 +23,12 @@ type Props = {
   onEnd: () => void;
   /** Go back to the results screen (just for me). */
   onShowResults: () => void;
+  /**
+   * A hand looked at on my own, outside the table's review (the AI analysis
+   * of a finished game): no shared position, the AI's notes on from the
+   * start, and the back button returns to `backLabel`'s screen.
+   */
+  personal?: { backLabel: string; caption?: string };
 };
 
 /** Fewest ms between shared-position updates while scrubbing (server allows 20/s). */
@@ -118,11 +124,12 @@ function writeAiPref(on: boolean) {
  * whoever moves it moves everyone; "Look on my own" detaches you to browse,
  * and "Show everyone" brings the table to the moment you're looking at.
  */
-export default function HandReview({ review, mySeat, mirrored, isOrganizer, onStep, aiAvailable, onRequestAi, onEnd, onShowResults }: Props) {
+export default function HandReview({ review, mySeat, mirrored, isOrganizer, onStep, aiAvailable, onRequestAi, onEnd, onShowResults, personal }: Props) {
   const frames = useMemo(() => buildReplayFrames(review.replay), [review.replay]);
   const last = frames.length - 1;
   const clamp = useCallback((n: number) => Math.max(0, Math.min(last, n)), [last]);
-  const [solo, setSolo] = useState(false);
+  const [soloChoice, setSolo] = useState(false);
+  const solo = soloChoice || !!personal;
   const [step, setStepState] = useState(() => clamp(review.step));
   const names = review.replay.names;
 
@@ -192,7 +199,7 @@ export default function HandReview({ review, mySeat, mirrored, isOrganizer, onSt
 
   // AI suggestions: each player chooses whether to see them; the first to
   // turn them on has the server ask the engine, for the whole table.
-  const [showAi, setShowAi] = useState(() => aiAvailable && readAiPref());
+  const [showAi, setShowAi] = useState(() => aiAvailable && (!!personal || readAiPref()));
   const ai = review.ai ?? null;
   const askedFor = useRef<HandReplay | null>(null);
   useEffect(() => {
@@ -205,7 +212,7 @@ export default function HandReview({ review, mySeat, mirrored, isOrganizer, onSt
     if (showAi && ai?.status === 'error') { askedFor.current = review.replay; onRequestAi(); return; }
     const on = !showAi;
     setShowAi(on);
-    writeAiPref(on);
+    if (!personal) writeAiPref(on);
     if (on && ai?.status === 'error') { askedFor.current = review.replay; onRequestAi(); }
   };
   const ready = showAi && ai?.status === 'ready' ? ai : null;
@@ -226,9 +233,9 @@ export default function HandReview({ review, mySeat, mirrored, isOrganizer, onSt
           <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
           </svg>
-          Reviewing hand {review.replay.roundNumber}
+          {personal ? 'Hand' : 'Reviewing hand'} {review.replay.roundNumber}
         </span>
-        <span className="text-cream/55 text-lg">All hands face up</span>
+        <span className="text-cream/55 text-lg">{personal?.caption ?? 'All hands face up'}</span>
       </div>
 
       {/* Table */}
@@ -285,7 +292,7 @@ export default function HandReview({ review, mySeat, mirrored, isOrganizer, onSt
               <ScrubButton label="End of the hand" onClick={() => go(last)} disabled={step === last}><Icon d="M18 5v14M5 5l10 7-10 7z" /></ScrubButton>
             </div>
             <div className="flex items-center gap-2">
-              {solo ? (
+              {personal ? null : solo ? (
                 <>
                   <span className="text-lg text-cream/60 mr-1">Looking on your own</span>
                   <button className="btn btn-primary px-4 py-2 text-lg" onClick={() => { onStep(step); setSolo(false); }} title="Move everyone to the moment you're looking at">
@@ -301,8 +308,8 @@ export default function HandReview({ review, mySeat, mirrored, isOrganizer, onSt
                 </button>
               )}
               <AiToggle available={aiAvailable} on={showAi} ai={ai} onToggle={toggleAi} />
-              <button className="btn btn-quiet px-4 py-2 text-lg" onClick={onShowResults}>Results</button>
-              {isOrganizer && (
+              <button className="btn btn-quiet px-4 py-2 text-lg" onClick={onShowResults}>{personal?.backLabel ?? 'Results'}</button>
+              {isOrganizer && !personal && (
                 <button className="btn btn-quiet px-4 py-2 text-lg" onClick={onEnd} title="Close the review for everyone">End review</button>
               )}
             </div>

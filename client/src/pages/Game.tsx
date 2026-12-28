@@ -20,6 +20,7 @@ import PlayerName from '../components/PlayerName.js';
 import GrandTichuPhase from '../components/GrandTichuPhase.js';
 import type { Combo, NormalRank } from '@tichu/shared';
 import HandReview from '../components/HandReview.js';
+import GameAnalysis from '../components/GameAnalysis.js';
 import OpenHand from '../components/OpenHand.js';
 
 import PassingPhase from '../components/PassingPhase.js';
@@ -45,6 +46,7 @@ export default function Game({ socket, auth }: Props) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [showTichuConfirm, setShowTichuConfirm] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   const [passNextPlay, setPassNextPlay] = useState(false);
   // A player can step out of the table's hand review back to the results.
   const [reviewHidden, setReviewHidden] = useState(false);
@@ -899,7 +901,11 @@ export default function Game({ socket, auth }: Props) {
             ? () => setReviewHidden(false)
             : socket.isOrganizer && gameState.reviewAvailable ? socket.startReview : undefined}
           reviewLabel={gameState.review ? 'Back to the review' : 'Review this hand'}
+          onAnalyze={gameState.analysisGameId && gameState.reviewAiAvailable ? () => setAnalysisOpen(true) : undefined}
         />
+      )}
+      {analysisOpen && gameState.analysisGameId && (
+        <GameAnalysis gameId={gameState.analysisGameId} onClose={() => setAnalysisOpen(false)} />
       )}
       {/* Full lifetime stats, reachable from the game-over analytics panel.
           Rendered after RoundResults so it paints on top. */}
