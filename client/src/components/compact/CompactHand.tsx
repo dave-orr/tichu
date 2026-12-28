@@ -14,6 +14,8 @@ type Props = {
   tags?: ReadonlyMap<string, HandTag>;
   /** Largest card width to use (px); a short hand may grow up to it. */
   maxCardWidth?: number;
+  /** At most this many rows (a sideways phone has room for only one). */
+  maxRows?: 1 | 2;
   /** Extra content per card, drawn over its top-right corner. */
   badge?: (card: CardType) => ReactNode;
 };
@@ -32,8 +34,8 @@ const LIFT_ROOM = 14;
 const ARROW_TURN: Record<HandTag['toward'], number> = { right: 0, up: -90, left: 180 };
 
 /** Card width and layout for a hand of `n` cards in `width` px. */
-export function compactHandLayout(n: number, width: number, maxCardWidth = 84) {
-  const rows = n > ONE_ROW_MAX ? [Math.ceil(n / 2), Math.floor(n / 2)] : [n];
+export function compactHandLayout(n: number, width: number, maxCardWidth = 84, maxRows: 1 | 2 = 2) {
+  const rows = n > ONE_ROW_MAX && maxRows === 2 ? [Math.ceil(n / 2), Math.floor(n / 2)] : [n];
   const longest = rows[0];
   // As big as fits with every card still showing a tappable strip: a full
   // row may overlap, but each card keeps at least ~55% of its width.
@@ -51,8 +53,8 @@ export function compactHandLayout(n: number, width: number, maxCardWidth = 84) {
  * splits into two rows, low cards behind, high cards in front, each card
  * showing its corner index and a strip wide enough for a fingertip.
  */
-export default function CompactHand({ cards, selectedCards, onToggleCard, disabled, width, tags, maxCardWidth, badge }: Props) {
-  const { rows, cardW, cardH, rowStep, height } = compactHandLayout(cards.length, width, maxCardWidth);
+export default function CompactHand({ cards, selectedCards, onToggleCard, disabled, width, tags, maxCardWidth, maxRows, badge }: Props) {
+  const { rows, cardW, cardH, rowStep, height } = compactHandLayout(cards.length, width, maxCardWidth, maxRows);
   const scale = cardW / BASE_W;
   let start = 0;
   const rowCards = rows.map(n => { const r = cards.slice(start, start + n); start += n; return r; });

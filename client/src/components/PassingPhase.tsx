@@ -9,7 +9,7 @@ import GameAnnouncements from './GameAnnouncement.js';
 import CompactHand from './compact/CompactHand.js';
 import CompactScoreBar from './compact/CompactScoreBar.js';
 import { CardFan } from './compact/CardFan.js';
-import { COMPACT_DESIGN_WIDTH, useCompactLayout } from '../layout.js';
+import { usePhoneLayout } from '../layout.js';
 import type { GameEvent } from './GameAnnouncement.js';
 
 export type PassRecord = {
@@ -34,7 +34,7 @@ type Props = {
 export default function PassingPhase({
   gameState, myHand, mySeat, playerNames, hasPassed, playerName, passRecord, onPass, onUndoPass, gameEvents,
 }: Props) {
-  const compact = useCompactLayout();
+  const { compact, landscape, width: canvasWidth } = usePhoneLayout();
   // Phone: a slim score bar instead of the score box and seating diagram
   // (the pass slots name who sits where).
   const header = compact ? (
@@ -120,7 +120,7 @@ export default function PassingPhase({
             </div>
           )}
           {compact ? (
-            <CompactHand cards={kept} selectedCards={new Set()} disabled width={COMPACT_DESIGN_WIDTH - 16} />
+            <CompactHand cards={kept} selectedCards={new Set()} disabled width={canvasWidth - 16} maxRows={landscape ? 1 : 2} maxCardWidth={landscape ? 78 : undefined} />
           ) : (
             <Hand
               cards={kept}

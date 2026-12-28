@@ -4,7 +4,7 @@ import CardComponent from './Card.js';
 import Hand from './Hand.js';
 import CompactHand from './compact/CompactHand.js';
 import { CardFan } from './compact/CardFan.js';
-import { COMPACT_DESIGN_WIDTH, useCompactLayout } from '../layout.js';
+import { usePhoneLayout } from '../layout.js';
 
 /** Who a card goes to: `left` is always seat +3 and `right` seat +1, wherever the table draws them. */
 type PassTarget = 'left' | 'partner' | 'right';
@@ -190,7 +190,7 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
   };
 
   const allSelected = selections.left && selections.partner && selections.right;
-  const compact = useCompactLayout();
+  const { compact, landscape, width: canvasWidth } = usePhoneLayout();
 
   if (compact) {
     // Phone: tap cards to fill the three slots (opponents first, then
@@ -198,7 +198,9 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
     const slotName = { left: leftSeat, partner: partnerSeat, right: rightSeat };
     return (
       <div className="flex-1 flex flex-col gap-3">
-        <div className="mt-auto text-center">
+        {/* Sideways: title, slots and Confirm share one row above the hand. */}
+        <div className={landscape ? 'mt-auto flex items-center justify-center gap-6' : 'contents'}>
+        <div className={landscape ? 'text-center w-40' : 'mt-auto text-center'}>
           <h3 className="text-[26px] leading-tight font-bold text-yellow-400">Pass Cards</h3>
           <p className="text-sm text-gray-300">
             {pickedSlot ? 'Tap another slot to move the card there' : 'Tap a card for each player'}
@@ -234,16 +236,19 @@ export default function PassCards({ hand, mySeat, playerNames, initialSelections
         <button
           onClick={() => allSelected && onPass(selections.left!, selections.partner!, selections.right!)}
           disabled={!allSelected}
-          className="btn btn-primary w-full max-w-xs mx-auto py-3 text-lg"
+          className={`btn btn-primary py-3 text-lg ${landscape ? 'px-6' : 'w-full max-w-xs mx-auto'}`}
         >
           Confirm Pass
         </button>
+        </div>
         <div className="mt-auto">
           <CompactHand
             cards={hand}
             selectedCards={selectedIds}
             onToggleCard={handleCardClick}
-            width={COMPACT_DESIGN_WIDTH - 16}
+            width={canvasWidth - 16}
+            maxRows={landscape ? 1 : 2}
+            maxCardWidth={landscape ? 78 : undefined}
           />
         </div>
       </div>

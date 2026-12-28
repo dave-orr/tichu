@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Card as CardType, cardId } from '@tichu/shared';
 import CardComponent from './Card.js';
 import { CardFan } from './compact/CardFan.js';
-import { useCompactLayout } from '../layout.js';
+import { usePhoneLayout } from '../layout.js';
 
 type Props = {
   cards: CardType[];
@@ -14,15 +14,16 @@ type Props = {
 
 export default function GrandTichuPrompt({ cards, decided, onDecide, otherCallers = [], waitingOn = [] }: Props) {
   const [showConfirm, setShowConfirm] = useState(false);
-  // Phone layout: the eight cards in two rows of four, big enough to read,
+  // Phone layout: the eight cards in two rows of four (one row sideways), big enough to read,
   // and full-width buttons.
-  const compact = useCompactLayout();
+  const { compact, landscape } = usePhoneLayout();
   const h3 = compact ? 'text-[26px] leading-tight' : 'text-4xl';
   const body = compact ? 'text-base' : 'text-3xl';
   const cardsView = compact ? (
-    <div className="grid grid-cols-4 gap-2 w-fit mx-auto">
+    // Sideways: all eight in one row.
+    <div className={`grid ${landscape ? 'grid-cols-8' : 'grid-cols-4'} gap-2 w-fit mx-auto`}>
       {cards.map(card => (
-        <CardFan key={cardId(card)} cards={[card]} combo={null} cardW={84} maxWidth={84} glow={false} />
+        <CardFan key={cardId(card)} cards={[card]} combo={null} cardW={landscape ? 76 : 84} maxWidth={84} glow={false} />
       ))}
     </div>
   ) : (
