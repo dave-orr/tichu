@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import type { ClientGameState, RoundResult, Card, Combo } from '@tichu/shared';
 import { RANK_NAMES, NormalRank, SUIT_SYMBOLS, MAGIC_SUIT_SYMBOLS, SPECIAL_NAMES, cardId, type ThemeSuits } from '@tichu/shared';
 import { detectDragonGift } from '../utils/dragonGift.js';
+import { useCompactLayout } from '../layout.js';
 
 export type LogEntry = {
   id: number;
@@ -167,6 +168,9 @@ export function useEventLog(
 
 export default function EventLog({ entries }: { entries: LogEntry[] }) {
   const [isOpen, setIsOpen] = useState(false);
+  // On a phone the bottom edge belongs to Play / Pass: the log lives up top,
+  // beside the gear, and opens as a sheet under the score bar.
+  const compact = useCompactLayout();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom when new entries arrive, but only if the user is
@@ -189,7 +193,9 @@ export default function EventLog({ entries }: { entries: LogEntry[] }) {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-4 right-4 z-[60] bg-gray-800/90 hover:bg-gray-700 text-gray-300 rounded-lg px-3 py-1.5 text-sm shadow-lg transition-colors"
+        className={`fixed z-[60] bg-gray-800/90 hover:bg-gray-700 text-gray-300 rounded-lg shadow-lg transition-colors ${
+          compact ? 'top-2 right-[52px] h-10 px-3 text-sm' : 'bottom-4 right-4 px-3 py-1.5 text-sm'
+        }`}
       >
         Log {entries.length > 0 && <span className="ml-1 text-yellow-400">({entries.length})</span>}
       </button>
@@ -197,22 +203,22 @@ export default function EventLog({ entries }: { entries: LogEntry[] }) {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-[60] w-96 max-h-80 bg-gray-900/95 border border-gray-700 rounded-lg shadow-xl flex flex-col">
+    <div className={`fixed z-[60] ${compact ? 'top-14 inset-x-2 max-h-[45%]' : 'bottom-4 right-4 w-96 max-h-80'} bg-gray-900/95 border border-gray-700 rounded-lg shadow-xl flex flex-col`}>
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-700">
-        <span className="text-2xl font-bold text-gray-300">Game Log</span>
+        <span className={`${compact ? 'text-base' : 'text-2xl'} font-bold text-gray-300`}>Game Log</span>
         <button
           onClick={() => setIsOpen(false)}
-          className="text-gray-500 hover:text-gray-300 text-sm leading-none"
+          className={`text-gray-500 hover:text-gray-300 leading-none ${compact ? 'text-xl px-2 py-1' : 'text-sm'}`}
         >
           ✕
         </button>
       </div>
       <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
         {entries.length === 0 && (
-          <div className="text-2xl text-gray-500 italic">No events yet</div>
+          <div className={`${compact ? 'text-sm' : 'text-2xl'} text-gray-500 italic`}>No events yet</div>
         )}
         {entries.map(entry => (
-          <div key={entry.id} className="text-2xl text-gray-300 leading-relaxed">
+          <div key={entry.id} className={`${compact ? 'text-sm' : 'text-2xl'} text-gray-300 leading-relaxed`}>
             {entry.text}
           </div>
         ))}

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Card as CardType, cardId } from '@tichu/shared';
 import CardComponent from './Card.js';
+import { CardFan } from './compact/CardFan.js';
+import { useCompactLayout } from '../layout.js';
 
 type Props = {
   cards: CardType[];
@@ -12,21 +14,36 @@ type Props = {
 
 export default function GrandTichuPrompt({ cards, decided, onDecide, otherCallers = [], waitingOn = [] }: Props) {
   const [showConfirm, setShowConfirm] = useState(false);
+  // Phone layout: the eight cards in two rows of four, big enough to read,
+  // and full-width buttons.
+  const compact = useCompactLayout();
+  const h3 = compact ? 'text-[26px] leading-tight' : 'text-4xl';
+  const body = compact ? 'text-base' : 'text-3xl';
+  const cardsView = compact ? (
+    <div className="grid grid-cols-4 gap-2 w-fit mx-auto">
+      {cards.map(card => (
+        <CardFan key={cardId(card)} cards={[card]} combo={null} cardW={84} maxWidth={84} glow={false} />
+      ))}
+    </div>
+  ) : (
+    <div className="flex justify-center flex-wrap gap-1">
+      {cards.map(card => (
+        <CardComponent key={cardId(card)} card={card} />
+      ))}
+    </div>
+  );
+  const buttons = compact ? 'flex gap-3 w-full max-w-sm mx-auto [&>button]:flex-1 [&>button]:py-3 [&>button]:text-lg' : 'inline-grid grid-cols-2 gap-4';
 
   if (decided) {
     return (
       <div className="text-center">
-        <h3 className="text-4xl font-bold mb-4 text-yellow-400">Grand Tichu</h3>
-        <p className="text-gray-300 text-3xl">
+        <h3 className={`${h3} font-bold mb-4 text-yellow-400`}>Grand Tichu</h3>
+        <p className={`text-gray-300 ${body}`}>
           {waitingOn.length > 0
             ? `Waiting for ${waitingOn.join(', ')}...`
             : 'Waiting for other players to decide...'}
         </p>
-        <div className="flex justify-center flex-wrap gap-1 mt-4">
-          {cards.map(card => (
-            <CardComponent key={cardId(card)} card={card} />
-          ))}
-        </div>
+        <div className="mt-4">{cardsView}</div>
       </div>
     );
   }
@@ -37,23 +54,19 @@ export default function GrandTichuPrompt({ cards, decided, onDecide, otherCaller
 
   return (
     <div className="text-center space-y-4">
-      <h3 className="text-4xl font-bold text-yellow-400">Grand Tichu?</h3>
-      <p className="text-gray-300 text-3xl">
+      <h3 className={`${h3} font-bold text-yellow-400`}>Grand Tichu?</h3>
+      <p className={`text-gray-300 ${body}`}>
         You've seen your first 8 cards. Call Grand Tichu for +200/-200 points.
       </p>
-      <div className="flex justify-center flex-wrap gap-1">
-        {cards.map(card => (
-          <CardComponent key={cardId(card)} card={card} />
-        ))}
-      </div>
+      {cardsView}
       {showConfirm ? (
         <div className="space-y-2">
-          <div className="text-3xl text-yellow-400">
+          <div className={`${body} text-yellow-400`}>
             {otherCallers.length > 0
               ? `${otherCallers.join(', ')} already called Grand Tichu. Still call?`
               : 'Call Grand Tichu? This is for +200/-200 points.'}
           </div>
-          <div className="inline-grid grid-cols-2 gap-4">
+          <div className={buttons}>
             <button
               onClick={() => { onDecide(true); setShowConfirm(false); }}
               className="py-2 px-6 btn btn-tichu"
@@ -69,7 +82,7 @@ export default function GrandTichuPrompt({ cards, decided, onDecide, otherCaller
           </div>
         </div>
       ) : (
-        <div className="inline-grid grid-cols-2 gap-4 mt-4">
+        <div className={`${buttons} mt-4`}>
           <button
             onClick={handleCallClick}
             className="py-2 px-6 btn btn-tichu"

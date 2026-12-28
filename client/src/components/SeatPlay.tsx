@@ -37,11 +37,11 @@ export default function SeatPlay({ cards, isTopOfTrick, combo }: Props) {
   );
 }
 
-function isPhoenix(card: CardType): boolean {
+export function isPhoenix(card: CardType): boolean {
   return card.type === 'special' && card.name === 'phoenix';
 }
 
-function sortForDisplay(cards: CardType[], combo: Combo | null): CardType[] {
+export function sortForDisplay(cards: CardType[], combo: Combo | null): CardType[] {
   if (!combo) return cards;
   if (
     combo.type === 'straight' ||

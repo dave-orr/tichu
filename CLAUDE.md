@@ -100,6 +100,7 @@ these files.
 - `client/src/hooks/useSocket.ts` — Socket connection, all emit wrappers, client state
 - `client/src/hooks/useAuth.ts` — Firebase auth, Google sign-in
 - `client/src/components/` — Card, Hand, PlayArea, ScoreBoard, PassCards, CardsSeen, MahJongWish, DragonGiveaway, RoundResults, GrandTichuPrompt
+- Phone layout: a narrow upright viewport (`isCompactViewport` in `client/src/layout.ts`) doesn't get the 1300×900 desktop table scaled down; `FitToViewport` switches to a 400px-wide canvas and publishes `CompactLayoutContext` (`useCompactLayout()`). `Game.tsx` then renders its compact branch (`client/src/components/compact/`: `CompactScoreBar`, `CompactSeat` chips with `data-seat-panel`, `CompactTrick` in the middle, `CompactHand` in two overlapping rows), and the Grand Tichu / passing screens, `PassCards`, `GrandTichuPrompt`, `CardsSeen` and `EventLog` have compact variants. Shared dialogs keep their desktop classes; `index.css` scales `text-2xl`…`text-7xl` down under `[data-layout=compact]`. Landscape phones still get the scaled desktop table
 
 ### Key Patterns
 

@@ -83,8 +83,12 @@ h1, h2, h3 {
     0 4px 8px -3px rgba(16, 24, 18, 0.45);
 }
 
+/* Hover lift only where there's a real pointer: on a touchscreen :hover
+   sticks to the last card tapped, leaving it raised as if selected. */
+@media (hover: hover) {
+  .card:hover { @apply -translate-y-1; }
+}
 .card:hover {
-  @apply -translate-y-1;
   box-shadow:
     inset 0 0 0 1px rgba(122, 96, 58, 0.28),
     inset 0 1px 0 1px rgba(255, 255, 255, 0.6),
@@ -710,11 +714,11 @@ h1, h2, h3 {
       0 0 30px 10px rgb(var(--phoenix-glow) / 0.45);
   }
 }
-.phoenix-glow > .card {
+.phoenix-glow > .card, .phoenix-glow > div > .card {
   animation: phoenix-glow 1.8s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .phoenix-glow > .card { animation-play-state: paused; }
+  .phoenix-glow > .card, .phoenix-glow > div > .card { animation-play-state: paused; }
 }
 
 @keyframes seat-play-sweep {
@@ -784,3 +788,17 @@ h1, h2, h3 {
 .seat-out-tab {
   animation: seat-out-tab 0.35s ease-out both;
 }
+
+/* ===== Phone layout (FitToViewport's compact mode, layout.ts) =====
+   The desktop table's type is sized for a 1300px canvas that is shown
+   scaled down; the phone layout is a 400px canvas shown at about full size.
+   Components shared with the desktop (dialogs, round results, the log)
+   keep their classes, and the large steps come down here so they read at
+   a phone's proportions (except inside a DesktopCanvas, which shrinks a
+   whole desktop screen). The phone's own components use explicit sizes. */
+[data-layout="compact"] .text-2xl:not([data-layout="desktop"] *) { font-size: 1.125rem; line-height: 1.6rem; }
+[data-layout="compact"] .text-3xl:not([data-layout="desktop"] *) { font-size: 1.25rem; line-height: 1.75rem; }
+[data-layout="compact"] .text-4xl:not([data-layout="desktop"] *) { font-size: 1.5rem; line-height: 2rem; }
+[data-layout="compact"] .text-5xl:not([data-layout="desktop"] *) { font-size: 1.875rem; line-height: 2.25rem; }
+[data-layout="compact"] .text-6xl:not([data-layout="desktop"] *) { font-size: 2.125rem; line-height: 2.5rem; }
+[data-layout="compact"] .text-7xl:not([data-layout="desktop"] *) { font-size: 2.375rem; line-height: 2.75rem; }
