@@ -6,6 +6,7 @@ import Lobby from './pages/Lobby.js';
 import Game from './pages/Game.js';
 import FitToViewport from './components/FitToViewport.js';
 import { ThemeContext, ThemeSuitsContext } from './theme.js';
+import { AnalyzeGameContext } from './components/GameAnalysis.js';
 
 export default function App() {
   const authState = useAuth();
@@ -45,6 +46,7 @@ export default function App() {
   return (
     <ThemeContext.Provider value={theme}>
     <ThemeSuitsContext.Provider value={socket.gameState?.themeSuits ?? null}>
+    <AnalyzeGameContext.Provider value={socket.analyzeGame}>
     <div className="min-h-screen table-felt text-white">
       {socket.connectionState === 'disconnected' && (
         <div className="fixed top-0 left-0 right-0 z-50 bg-red-800 text-white text-center py-2 px-4 text-2xl font-medium shadow-lg">
@@ -75,6 +77,7 @@ export default function App() {
         </FitToViewport>
       )}
     </div>
+    </AnalyzeGameContext.Provider>
     </ThemeSuitsContext.Provider>
     </ThemeContext.Provider>
   );

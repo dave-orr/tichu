@@ -294,6 +294,8 @@ export type ClientGameState = Omit<GameState, 'players' | 'deck' | 'receivedCard
   reviewAvailable?: boolean;
   /** True when the server can ask the AI engine (dave-orr/tichu-ai) about a reviewed hand. */
   reviewAiAvailable?: boolean;
+  /** On the game-over screen of a game that can be analysed (not learning mode): its id, for `analyze-game`. */
+  analysisGameId?: string;
 };
 
 /**

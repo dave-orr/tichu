@@ -19,6 +19,8 @@ type Props = {
   onShowStats?: () => void;
   /** Open (or go back to) the face-up review of the hand that just ended. */
   onReview?: () => void;
+  /** Game over: open the AI analysis of my play. */
+  onAnalyze?: () => void;
   reviewLabel?: string;
 };
 
@@ -77,7 +79,7 @@ function deltaColor(delta: number): string {
   return delta > 0 ? 'text-green-400' : delta < 0 ? 'text-red-400' : 'text-gray-400';
 }
 
-export default function RoundResults({ result, players, onNextRound, onPlayAgain, onLeave, isGameOver, mySeat, roundEndReady, roundHistory, eloUpdate, headToHead, onShowStats, onReview, reviewLabel = 'Review this hand' }: Props) {
+export default function RoundResults({ result, players, onNextRound, onPlayAgain, onLeave, isGameOver, mySeat, roundEndReady, roundHistory, eloUpdate, headToHead, onShowStats, onReview, onAnalyze, reviewLabel = 'Review this hand' }: Props) {
   const hasTichuBonus = result.tichuBonuses[0] !== 0 || result.tichuBonuses[1] !== 0;
   const iAmReady = roundEndReady.includes(mySeat);
 
@@ -417,7 +419,23 @@ export default function RoundResults({ result, players, onNextRound, onPlayAgain
               </div>
             </div>
 
-            {onReview && <div className="mt-4 max-w-md mx-auto">{reviewButton}</div>}
+            {(onReview || onAnalyze) && (
+              <div className="mt-4 max-w-2xl mx-auto flex gap-3 justify-center">
+                {onReview && <div className="flex-1">{reviewButton}</div>}
+                {onAnalyze && (
+                  <button
+                    onClick={onAnalyze}
+                    className="flex-1 mb-3 py-2.5 btn btn-quiet text-lg inline-flex items-center justify-center gap-2"
+                    title="Where the AI would have played differently from you, and how much it matters"
+                  >
+                    <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="4" y="7" width="16" height="12" rx="3" /><path d="M12 3v4M9 12h.01M15 12h.01M9.5 15.5h5" />
+                    </svg>
+                    AI analysis of my play
+                  </button>
+                )}
+              </div>
+            )}
             <div className="mt-4 flex justify-center gap-3">
               <button
                 onClick={onPlayAgain}

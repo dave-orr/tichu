@@ -6,6 +6,7 @@ import {
   computePlayerStats, computePartnerSummaries, computePairingBreakdown,
   Comeback, biggestComeback, computeAchievements, GUEST_PARTNER,
   AchievementEvent, AchievementId, currentWinStreak, streakMilestone, isFirstGameOnTheme, THEME_ACHIEVEMENTS,
+  type GradedDecision,
 } from '@tichu/shared';
 import { firebaseAdmin } from './firebase.js';
 import { Room } from './rooms.js';
@@ -238,6 +239,46 @@ export async function fetchGameHistory(uid: string, gameId: string): Promise<Gam
       .filter(p => p.tichuCall !== 'none')
       .map(p => ({ seat: p.seat, name: p.name, team: p.team, tichuCall: p.tichuCall, made: p.outOrder === 1 })),
   }));
+}
+
+/**
+ * A finished game's round logs, oldest first, if `uid` played in it (the
+ * same privacy gate as the history); with `uid` null, for a table that is
+ * still on the game-over screen, ungated. Null when not permitted/found.
+ */
+export async function loadGameRounds(uid: string | null, gameId: string): Promise<RoundLog[] | null> {
+  if (!firebaseAdmin) return null;
+  const db = firebaseAdmin.firestore();
+  if (uid) {
+    const data = (await db.collection('games').doc(gameId).get()).data();
+    const playerUids: string[] = data?.playerUids ?? [];
+    if (!data || !playerUids.includes(uid)) return null;
+  }
+  return loadRounds(db, gameId);
+}
+
+/** A saved game analysis: the graded decisions per hand (the hands themselves come from the round logs). */
+export type StoredAnalysis = {
+  version: number;
+  createdAt: number;
+  hands: { roundNumber: number; seat: Seat; decisions: GradedDecision[]; skipped?: string }[];
+};
+
+/** `games/{gameId}/analysis/{seat}`: one per seat, kept with the game. */
+function analysisDoc(gameId: string, seat: Seat) {
+  return firebaseAdmin!.firestore().collection('games').doc(gameId).collection('analysis').doc(String(seat));
+}
+
+export async function loadStoredAnalysis(gameId: string, seat: Seat): Promise<StoredAnalysis | null> {
+  if (!firebaseAdmin) return null;
+  const data = (await analysisDoc(gameId, seat).get()).data();
+  return data ? data as StoredAnalysis : null;
+}
+
+export async function saveStoredAnalysis(gameId: string, seat: Seat, analysis: StoredAnalysis): Promise<void> {
+  if (!firebaseAdmin) return;
+  // Firestore rejects undefined fields; the decisions come from JSON, so a round trip strips none.
+  await analysisDoc(gameId, seat).set(JSON.parse(JSON.stringify(analysis)));
 }
 
 // ===== Elo ratings =====

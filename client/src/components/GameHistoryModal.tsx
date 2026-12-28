@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { GameSummary, GameHistoryRound, GameHistoryCall } from '@tichu/shared';
+import GameAnalysis, { useAnalyzeGame } from './GameAnalysis.js';
 
 type Props = {
   game: GameSummary;
@@ -29,6 +30,8 @@ function CallChip({ call }: { call: GameHistoryCall }) {
 
 export default function GameHistoryModal({ game, fetchGameHistory, onClose }: Props) {
   const [rounds, setRounds] = useState<GameHistoryRound[] | null>(null);
+  const [analysing, setAnalysing] = useState(false);
+  const canAnalyse = !!useAnalyzeGame();
 
   useEffect(() => {
     let cancelled = false;
@@ -43,6 +46,7 @@ export default function GameHistoryModal({ game, fetchGameHistory, onClose }: Pr
   });
 
   return (
+    <>
     <div className="fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
       <div
         className="bg-gray-800 rounded-xl p-4 w-full max-w-3xl max-h-[90vh] overflow-y-auto"
@@ -53,6 +57,18 @@ export default function GameHistoryModal({ game, fetchGameHistory, onClose }: Pr
             <h3 className="text-3xl font-bold text-yellow-400">Game History</h3>
             <div className="text-xl text-gray-400">{date}</div>
           </div>
+          {canAnalyse && rounds && rounds.length > 0 && (
+            <button
+              className="ml-auto mr-2 btn btn-quiet px-4 py-2 text-lg inline-flex items-center gap-2"
+              onClick={() => setAnalysing(true)}
+              title="Where the AI would have played differently from you, and how much it matters"
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="4" y="7" width="16" height="12" rx="3" /><path d="M12 3v4M9 12h.01M15 12h.01M9.5 15.5h5" />
+              </svg>
+              AI analysis of my play
+            </button>
+          )}
           <button
             onClick={onClose}
             title="Close"
@@ -122,5 +138,7 @@ export default function GameHistoryModal({ game, fetchGameHistory, onClose }: Pr
         )}
       </div>
     </div>
+    {analysing && <GameAnalysis gameId={game.gameId} subtitle={date} onClose={() => setAnalysing(false)} />}
+    </>
   );
 }
