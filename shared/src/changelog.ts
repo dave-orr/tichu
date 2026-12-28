@@ -34,6 +34,7 @@ export type ChangelogEntry = {
 };
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  { pr: 164, mergedAt: '2026-12-28', kind: 'improved', summary: 'AI analysis now lists significant departures from AI play, and says plainly that the numbers are the AI\'s own estimates' },
   { pr: 163, mergedAt: '2026-12-28', kind: 'internal', summary: 'Ready for more tables: a cap on tables per network, idle tables closed when the server fills up, and AI reviews yield to live games' },
   { pr: 162, mergedAt: '2026-12-28', kind: 'new', summary: 'AI analysis of your play: after a game, or for any game in your history, see where the AI would have played differently and how much it changes your chances of winning' },
   { pr: 161, mergedAt: '2026-12-25', kind: 'new', themes: 1, achievements: 1 },

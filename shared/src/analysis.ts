@@ -87,9 +87,9 @@ export const MIN_DELTA = 1.5;
 export const SIGNIFICANCE = 2;
 
 export type AnalysisSummary = {
-  /** The AI's choice looks clearly better, biggest gap first. */
+  /** Significant departures where the AI rates its own pick higher, biggest gap first. */
   aiBetter: Disagreement[];
-  /** The player's choice looks clearly better, biggest gap first (worth a look: the AI may be wrong). */
+  /** Significant departures where the AI rates the player's pick higher, biggest gap first (worth a look: the AI may be wrong). */
   playerBetter: Disagreement[];
   /** Differences too small (or too uncertain) to call. */
   close: number;
