@@ -42,6 +42,8 @@ export type Room = {
   randomPartners: boolean;
   organizer: string;                // socket.id of room creator
   organizerSession: string;         // session token of room creator (survives reconnect)
+  /** IP address the room was created from (per-IP room cap); absent on older snapshots. */
+  creatorIp?: string;
   gameId: string;
   accumulator: RoundAccumulator;
   aiOpenSeats: Set<Seat>;           // seats marked as open for AI players
@@ -302,7 +304,7 @@ function generateRoomCode(): string {
   return code;
 }
 
-export function createRoom(socketId: string, playerName: string, randomPartners: boolean, settings?: Partial<GameSettings>, sessionId?: string): Room {
+export function createRoom(socketId: string, playerName: string, randomPartners: boolean, settings?: Partial<GameSettings>, sessionId?: string, creatorIp?: string): Room {
   const code = generateRoomCode();
   // `settings` must already be sanitized (see validation.ts sanitizeSettings).
   const gameSettings: GameSettings = { ...DEFAULT_SETTINGS, ...settings };
@@ -322,6 +324,7 @@ export function createRoom(socketId: string, playerName: string, randomPartners:
     randomPartners,
     organizer: socketId,
     organizerSession: sessionId ?? '',
+    creatorIp,
     gameId,
     accumulator: createAccumulator(gameId, [0, 0]),
     aiOpenSeats: new Set(),
@@ -495,6 +498,42 @@ function cancelRoomCleanup(code: string): void {
     clearTimeout(cleanup.timer);
     roomCleanupTimers.delete(code);
   }
+}
+
+/** Rooms one IP address may have open at once (households share an IP, so not 1). */
+export const MAX_ROOMS_PER_IP = 5;
+/** Once this many rooms exist, creating another first closes an idle one. */
+export const MAX_ROOMS = 300;
+/** A room with someone still connected may be closed for space only after this long without activity. */
+export const IDLE_ROOM_MS = 20 * 60 * 1000;
+
+export function roomCount(): number {
+  return rooms.size;
+}
+
+/** Rooms that were created from `ip` and still exist. */
+export function roomsCreatedFrom(ip: string): number {
+  let n = 0;
+  for (const room of rooms.values()) if (room.creatorIp === ip) n++;
+  return n;
+}
+
+/**
+ * The room to close to make space, or null if none may be closed: first a
+ * room with no human connected (the longest quiet first), then a room nothing
+ * has happened in for `IDLE_ROOM_MS` (again the longest quiet first).
+ */
+export function pickRoomToReap(now = Date.now()): Room | null {
+  let empty: Room | null = null;
+  let idle: Room | null = null;
+  for (const room of rooms.values()) {
+    if (humanSocketCount(room) === 0) {
+      if (!empty || room.lastActivityAt < empty.lastActivityAt) empty = room;
+    } else if (now - room.lastActivityAt >= IDLE_ROOM_MS) {
+      if (!idle || room.lastActivityAt < idle.lastActivityAt) idle = room;
+    }
+  }
+  return empty ?? idle;
 }
 
 /**

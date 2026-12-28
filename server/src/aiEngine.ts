@@ -76,17 +76,17 @@ export function analyzeHand(log: object): Promise<Ready> {
 
 function runEngine(log: object): Promise<Ready> {
   const { bot, threads } = config();
-  return runBinary(['analyze', '--bot', bot, '--threads', threads], log, false).then(parseAnalysis);
+  return runBinary(['analyze', '--bot', bot, '--threads', threads], log).then(parseAnalysis);
 }
 
-/** `nice` where the host has it, so analyses yield the CPU to live games. */
+/** `nice` where the host has it, so hand reviews and game analyses yield the CPU to live games. */
 const NICE = ['/usr/bin/nice', '/bin/nice'].find(p => fs.existsSync(p));
 
 /** Run the engine with `args`, the log on stdin; resolves with its parsed JSON output. */
-function runBinary(args: string[], log: object, niced: boolean): Promise<unknown> {
+function runBinary(args: string[], log: object): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const { dir, binary } = config();
-    const [cmd, argv] = niced && NICE ? [NICE, ['-n', '10', binary, ...args]] : [binary, args];
+    const [cmd, argv] = NICE ? [NICE, ['-n', '10', binary, ...args]] : [binary, args];
     const child = spawn(cmd, argv, { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
@@ -142,7 +142,7 @@ export function evaluateHand(log: object, seat: number): Promise<GradedDecision[
   if (!aiEngineAvailable()) return Promise.reject(new Error('The AI engine is not installed on this server'));
   const { threads, deals } = config();
   const job = evaluating.catch(() => {})
-    .then(() => runBinary(['evaluate', '--seat', String(seat), '--deals', deals, '--threads', threads], log, true))
+    .then(() => runBinary(['evaluate', '--seat', String(seat), '--deals', deals, '--threads', threads], log))
     .then(parseEvaluation);
   evaluating = job;
   return job;

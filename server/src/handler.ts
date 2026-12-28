@@ -14,6 +14,7 @@ import {
   setBombWindowTimer, clearBombWindowTimer,
   markSeatForAi, unmarkSeatForAi, isApiPlayer,
   setRoomGoneCallback, registerRestoredRoom, waitingRooms,
+  MAX_ROOMS, MAX_ROOMS_PER_IP, roomCount, roomsCreatedFrom, pickRoomToReap,
 } from './rooms.js';
 import { isBotAvailable } from './botPresence.js';
 import { aiEngineAvailable, analyzeHand } from './aiEngine.js';
@@ -269,7 +270,15 @@ export function setupHandlers(io: Server): Promise<void> {
         return;
       }
       leaveCurrentRoom();
-      const room = createRoom(socket.id, playerName, !!randomPartners, sanitizeSettings(settings), typeof sessionId === 'string' ? sessionId : undefined);
+      if (roomsCreatedFrom(ip) >= MAX_ROOMS_PER_IP) {
+        socket.emit('error', { message: `There are already ${MAX_ROOMS_PER_IP} tables open from your network. Close one before starting another.` });
+        return;
+      }
+      if (!makeSpaceForRoom(io)) {
+        socket.emit('error', { message: 'The server is full right now. Try again in a few minutes.' });
+        return;
+      }
+      const room = createRoom(socket.id, playerName, !!randomPartners, sanitizeSettings(settings), typeof sessionId === 'string' ? sessionId : undefined, ip);
       room.state.players[0].photoURL = typeof photoURL === 'string' ? photoURL : null;
       socket.join(room.code);
       socket.emit('room-created', { roomCode: room.code, randomPartners: room.randomPartners });
@@ -1211,6 +1220,24 @@ export function broadcastState(io: Server, room: Room): void {
   room.lastActivityAt = Date.now();
   // Snapshot the room (debounced) so it survives a server restart.
   persistRoom(room);
+}
+
+/**
+ * At the room cap, close idle rooms (empty ones first, see `pickRoomToReap`)
+ * until one more fits. False if every room is in use.
+ */
+function makeSpaceForRoom(io: Server): boolean {
+  while (roomCount() >= MAX_ROOMS) {
+    const room = pickRoomToReap();
+    if (!room) return false;
+    const reason = 'This table was closed after a long time without play, to make room for new games.';
+    console.log(`[reap] closing idle room=${room.code} phase=${room.state.phase} idle=${Math.round((Date.now() - room.lastActivityAt) / 60000)}m`);
+    io.to(room.code).emit('room-closed', { reason });
+    io.in(room.code).socketsLeave(room.code);
+    sseNotifyCallback?.(room.code, -1 as Seat, 'room-closed', { reason });
+    closeRoom(room.code);
+  }
+  return true;
 }
 
 /** Notify a specific seat about an event (handles both socket and API players) */
