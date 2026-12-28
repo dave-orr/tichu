@@ -38,6 +38,10 @@ Elo, already-logged rounds stay). To survive a server
 restart/redeploy, each room is snapshotted to Firestore (`liveRooms/{code}`,
 JSON blob, debounced) by `server/src/persistence.ts`; snapshots are reloaded
 on startup and deleted on room teardown, with an `expireAt` TTL backstop.
+Room limits (`rooms.ts`): an IP may have `MAX_ROOMS_PER_IP` rooms open
+(`Room.creatorIp`); at `MAX_ROOMS`, `create-room` first closes one via
+`pickRoomToReap` (no human connected, longest quiet first; else quiet for
+`IDLE_ROOM_MS`) and refuses only when nothing qualifies.
 
 **One-time setup:** the TTL backstop needs a Firestore TTL policy on the
 `expireAt` field (Admin SDK can't create it):
