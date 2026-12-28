@@ -1,18 +1,18 @@
 import type { ReactNode } from 'react';
-import { COMPACT_DESIGN_WIDTH, CompactLayoutContext, useCompactLayout } from '../../layout.js';
+import { CompactLayoutContext, usePhoneLayout } from '../../layout.js';
 
 /**
  * For a desktop-only screen inside the phone layout (the hand review, which
  * lays four hands out around a table): draw it on a desktop-width canvas
  * shrunk to the phone's width, as the whole game used to be, rather than
- * clipping it. Outside the phone layout it renders its children unchanged.
+ * clipping it. Outside the phone layouts it renders its children unchanged.
  */
-export default function DesktopCanvas({ width = 1300, children }: { width?: number; children: ReactNode }) {
-  const compact = useCompactLayout();
-  if (!compact) return <>{children}</>;
-  const scale = COMPACT_DESIGN_WIDTH / width;
+export default function DesktopCanvas({ width = 1300, height = 900, children }: { width?: number; height?: number; children: ReactNode }) {
+  const phone = usePhoneLayout();
+  if (!phone.compact) return <>{children}</>;
+  const scale = Math.min(phone.width / width, phone.height / height);
   return (
-    <CompactLayoutContext.Provider value={false}>
+    <CompactLayoutContext.Provider value={{ compact: false, landscape: false, width: phone.width / scale, height: phone.height / scale }}>
       <div className="h-full w-full overflow-clip" data-layout="desktop">
         <div
           className="h-full"

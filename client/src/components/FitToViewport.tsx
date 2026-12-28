@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { COMPACT_DESIGN_WIDTH, CompactLayoutContext, isCompactViewport } from '../layout.js';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { COMPACT_DESIGN_WIDTH, LANDSCAPE_DESIGN_HEIGHT, CompactLayoutContext, isCompactViewport, isLandscapePhoneViewport } from '../layout.js';
 
 /** The comfortable "design size" of the in-game UI: the bottom row (14-card
  *  hand flanked by the passed/received card trios) sets the width, and the
@@ -37,9 +37,11 @@ function useViewportSize() {
  * scrolling or overlap, just proportionally smaller. Windows at least as
  * large as the design size render at scale 1, i.e. exactly as before.
  *
- * A phone held upright gets the compact layout instead (`layout.ts`): a
+ * A phone gets a phone layout instead (`layout.ts`): held upright, a
  * 400px-wide design scaled to the screen's width, with the height left to
- * fill, published to the tree through CompactLayoutContext.
+ * fill; held sideways, a 390px-tall design scaled to the screen's height,
+ * with the width left to fill. The mode and canvas size are published to
+ * the tree through CompactLayoutContext.
  *
  * Children must size themselves with h-full (not h-screen/min-h-screen):
  * inside the scaled subtree, viewport units would resolve against the real
@@ -49,12 +51,20 @@ function useViewportSize() {
  */
 export default function FitToViewport({ children }: { children: ReactNode }) {
   const { w, h } = useViewportSize();
-  const compact = isCompactViewport(w, h);
-  const scale = compact
+  const portrait = isCompactViewport(w, h);
+  const landscape = !portrait && isLandscapePhoneViewport(w, h);
+  const scale = portrait
     ? Math.min(COMPACT_MAX_SCALE, w / COMPACT_DESIGN_WIDTH)
-    : Math.min(1, w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
+    : landscape
+      ? Math.min(COMPACT_MAX_SCALE, h / LANDSCAPE_DESIGN_HEIGHT)
+      : Math.min(1, w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
+  const compact = portrait || landscape;
+  const layout = useMemo(
+    () => ({ compact, landscape, width: w / scale, height: h / scale }),
+    [compact, landscape, w, h, scale],
+  );
   return (
-    <CompactLayoutContext.Provider value={compact}>
+    <CompactLayoutContext.Provider value={layout}>
       <div className="h-[100dvh] w-screen overflow-clip" data-layout={compact ? 'compact' : undefined}>
         <div
           style={{

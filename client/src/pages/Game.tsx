@@ -28,7 +28,7 @@ import CompactTrick from '../components/compact/CompactTrick.js';
 import { CardFan } from '../components/compact/CardFan.js';
 import DesktopCanvas from '../components/compact/DesktopCanvas.js';
 import CompactScoreBar from '../components/compact/CompactScoreBar.js';
-import { COMPACT_DESIGN_WIDTH, useCompactLayout } from '../layout.js';
+import { COMPACT_DESIGN_WIDTH, usePhoneLayout } from '../layout.js';
 
 import PassingPhase from '../components/PassingPhase.js';
 import type { PassRecord } from '../components/PassingPhase.js';
@@ -43,7 +43,10 @@ type Props = {
 
 export default function Game({ socket, auth }: Props) {
   const { gameState, needMahJongWish, roundResult, autoSkippedSeat, disconnectedSeats } = socket;
-  const compact = useCompactLayout();
+  const phone = usePhoneLayout();
+  const compact = phone.compact;
+  // A phone held sideways: the compact pieces, arranged for a short, wide screen.
+  const landscape = phone.landscape;
   const [selectedCards, setSelectedCards] = useState<Set<string>>(new Set());
   const [passRecord, setPassRecord] = useState<PassRecord | null>(null);
   const [bombMode, setBombMode] = useState(false);
@@ -749,7 +752,23 @@ export default function Game({ socket, auth }: Props) {
 
   // Learning mode: the other three hands, face up, above the deal / pass
   // screens (the play screen shows them by each seat instead).
-  const openHandsStrip = gameState.openHands && compact ? (
+  const openHandsStrip = gameState.openHands && landscape ? (
+    // Sideways: the three hands small, in one row beside the score bar,
+    // where they take no height from the screen below.
+    <div className="absolute top-2 left-[296px] right-14 z-10 flex justify-center gap-3 pointer-events-none">
+      {[relativeSeats[3], relativeSeats[2], relativeSeats[1]].map(seat => (
+        <div key={seat} className="flex flex-col items-start w-[160px] h-[60px] overflow-hidden">
+          <span className="flex items-center text-[11px] leading-4 font-semibold text-cream/70 [&_.tichu-badge]:text-[9px]">
+            <PlayerName name={playerNames[seat]} />
+            <TichuBadge call={players[seat].tichuCall} />
+          </span>
+          <div className="origin-top-left scale-[0.32]">
+            <OpenHand cards={gameState.openHands![seat]} maxWidth={500} />
+          </div>
+        </div>
+      ))}
+    </div>
+  ) : gameState.openHands && compact ? (
     <div className="shrink-0 flex flex-col gap-0.5 px-2 pt-14">
       {[relativeSeats[3], relativeSeats[2], relativeSeats[1]].map(seat => (
         <div key={seat} className="flex items-center gap-2 h-[58px]">
@@ -941,9 +960,13 @@ export default function Game({ socket, auth }: Props) {
   );
 
   if (compact) {
-    const W = COMPACT_DESIGN_WIDTH;
+    const W = phone.width;
+    // Room for the action column beside the hand when the phone is sideways.
+    const ACTIONS_W = 210;
     // Where each seat sits on the compact screen, for the trick's flight to its winner.
-    const COMPACT_SWEEP: Record<number, [number, number]> = { 0: [0, 330], 1: [140, -230], 2: [0, -280], 3: [-140, -230] };
+    const COMPACT_SWEEP: Record<number, [number, number]> = landscape
+      ? { 0: [0, 200], 1: [W / 2 - 80, 0], 2: [0, -150], 3: [-(W / 2 - 80), 0] }
+      : { 0: [0, 330], 1: [140, -230], 2: [0, -280], 3: [-140, -230] };
     const trickPlays = currentTrickPlays.length > 0 ? currentTrickPlays : (sweep?.ordered ?? []);
     const trickSweep = currentTrickPlays.length === 0 && sweep
       ? { x: COMPACT_SWEEP[relOf(sweep.winner)][0], y: COMPACT_SWEEP[relOf(sweep.winner)][1] }
@@ -975,6 +998,23 @@ export default function Game({ socket, auth }: Props) {
         </div>
       );
     };
+    const gotRow = showReceived && (
+      <div className="flex items-center gap-1.5">
+        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-cream/45">Got</span>
+        {[receivedByRel.left, receivedByRel.partner, receivedByRel.right].map(rc => rc && miniCard(rc.card, `Received from ${playerNames[rc.fromSeat]}`, false))}
+      </div>
+    );
+    const gaveRow = showPassed && passRecord && (
+      <div className="flex items-center gap-1.5">
+        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-cream/45">Gave</span>
+        {(mirroredTable
+          ? [passRecord.right, passRecord.partner, passRecord.left]
+          : [passRecord.left, passRecord.partner, passRecord.right]).map(p => miniCard(p.card, `Passed to ${p.playerName}`, true))}
+      </div>
+    );
+    const passesRow = (showReceived || showPassed) && (
+      <div className="shrink-0 flex justify-center gap-6 pb-1">{gotRow}{gaveRow}</div>
+    );
     const myTab = isMyTurn ? null
       : myPlayer.isOut ? <span className="bg-sap text-white">Out{myPlayer.outOrder ? ` · ${['', '1st', '2nd', '3rd', '4th'][myPlayer.outOrder]}` : ''}</span>
         : gameState.passedSeats.includes(mySeat) ? <span className="bg-gray-800 text-cream/75 ring-1 ring-cream/20">Passed</span>
@@ -988,8 +1028,24 @@ export default function Game({ socket, auth }: Props) {
 
         {/* Top bar: score, and the way back once the game is over. The gear
             (roomMenu) sits in the corner to its right. */}
-        <div className="shrink-0 flex items-center gap-2 pl-2 pr-[112px] pt-2 min-h-[52px]">
+        <div className={`shrink-0 relative flex items-center gap-2 pl-2 pr-[112px] pt-2 ${landscape ? 'min-h-[72px]' : 'min-h-[52px]'}`}>
           <CompactScoreBar gameState={gameState} />
+          {landscape && gameState.settings.cardsSeen && phase === 'playing' && (
+            <div className="absolute right-[112px] top-2 w-[max(0px,calc(50%-190px))] max-w-[260px] overflow-hidden">
+              <CardsSeen myHand={myHand} playedCards={gameState.playedCards} compact />
+            </div>
+          )}
+          {/* Sideways, the partner sits up here, across the table from you. */}
+          {landscape && (
+            <div className="absolute left-1/2 -translate-x-1/2 top-2 flex items-start gap-2">
+              {seatChip(2, 'right')}
+              {gameState.openHands && (
+                <div className="origin-top-left scale-[0.45] w-0">
+                  <OpenHand cards={gameState.openHands[relativeSeats[2]]} />
+                </div>
+              )}
+            </div>
+          )}
           {phase === 'gameEnd' && (
             <button onClick={socket.resetRoom} className="btn btn-pass ml-auto py-2 px-3 text-sm whitespace-nowrap">
               Back to Lobby
@@ -1000,13 +1056,15 @@ export default function Game({ socket, auth }: Props) {
         {/* The table: the other three along the top (partner in the middle,
             raised; the opponents on their own sides), the trick below. */}
         <div className="flex-1 min-h-0 flex flex-col px-2">
-          <div className="shrink-0 relative h-[124px] mt-2">
-            <div className="absolute left-0 top-[40px]">{seatChip(3, 'below')}</div>
-            <div className="absolute left-1/2 -translate-x-1/2 top-0">{seatChip(2, 'below')}</div>
-            <div className="absolute right-0 top-[40px]">{seatChip(1, 'below', true)}</div>
-          </div>
+          {!landscape && (
+            <div className="shrink-0 relative h-[124px] mt-2">
+              <div className="absolute left-0 top-[40px]">{seatChip(3, 'below')}</div>
+              <div className="absolute left-1/2 -translate-x-1/2 top-0">{seatChip(2, 'below')}</div>
+              <div className="absolute right-0 top-[40px]">{seatChip(1, 'below', true)}</div>
+            </div>
+          )}
 
-          {gameState.openHands && (
+          {gameState.openHands && !landscape && (
             <div className="shrink-0 flex flex-col gap-0.5 mt-2">
               {[relativeSeats[3], relativeSeats[2], relativeSeats[1]].map(seat => (
                 <div key={seat} className="flex items-center gap-2 h-[58px]">
@@ -1019,9 +1077,32 @@ export default function Game({ socket, auth }: Props) {
             </div>
           )}
 
-          <div ref={trickAreaRef} className="flex-1 min-h-0 relative flex flex-col items-center justify-center">
+          <div ref={trickAreaRef} className={`flex-1 min-h-0 relative flex flex-col items-center justify-center ${landscape ? 'pt-2' : ''}`}>
+            {/* Sideways, the opponents sit at either end of the table. */}
+            {landscape && (
+              <>
+                <div className="absolute left-0 top-1 z-10 flex flex-col gap-3">
+                  {seatChip(3, 'right')}
+                  {gotRow}
+                  {gameState.openHands && (
+                    <div className="origin-top-left scale-[0.45] h-[44px]">
+                      <OpenHand cards={gameState.openHands[relativeSeats[3]]} />
+                    </div>
+                  )}
+                </div>
+                <div className="absolute right-0 top-1 z-10 flex flex-col items-end gap-3">
+                  {seatChip(1, 'left')}
+                  {gaveRow}
+                  {gameState.openHands && (
+                    <div className="origin-top-right scale-[0.45] h-[44px]">
+                      <OpenHand cards={gameState.openHands[relativeSeats[1]]} />
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
             {/* The wish waits in the corner, out of the trick's way. */}
-            <div className="absolute left-0 top-1 z-10 origin-top-left scale-75">
+            <div className={`absolute top-1 z-10 origin-top-left scale-75 ${landscape ? 'left-[140px]' : 'left-0'}`}>
               <WishDisplay wish={gameState.mahJongWish} />
             </div>
             {trickPlays.length > 0 ? (
@@ -1029,8 +1110,9 @@ export default function Game({ socket, auth }: Props) {
                 plays={trickPlays}
                 combo={currentTrickPlays.length > 0 ? currentTrick : (sweep?.combo ?? null)}
                 names={playerNames}
-                width={W - 16}
+                width={landscape ? W - 2 * 150 : W - 16}
                 height={trickAreaHeight}
+                sideBySide={landscape}
                 sweepOffset={trickSweep}
               />
             ) : phase === 'playing' && (
@@ -1048,26 +1130,10 @@ export default function Game({ socket, auth }: Props) {
           </div>
 
           {/* The cards that changed hands in the pass, small: received on
-              the left, passed on the right, each left / partner / right. */}
-          {(showReceived || showPassed) && (
-            <div className="shrink-0 flex justify-center gap-6 pb-1">
-              {showReceived && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-cream/45">Got</span>
-                  {[receivedByRel.left, receivedByRel.partner, receivedByRel.right].map(rc => rc && miniCard(rc.card, `Received from ${playerNames[rc.fromSeat]}`, false))}
-                </div>
-              )}
-              {showPassed && passRecord && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-cream/45">Gave</span>
-                  {(mirroredTable
-                    ? [passRecord.right, passRecord.partner, passRecord.left]
-                    : [passRecord.left, passRecord.partner, passRecord.right]).map(p => miniCard(p.card, `Passed to ${p.playerName}`, true))}
-                </div>
-              )}
-            </div>
-          )}
-          {gameState.settings.cardsSeen && phase === 'playing' && (
+              the left, passed on the right, each left / partner / right.
+              Sideways they sit under the opponents' chips instead. */}
+          {!landscape && passesRow}
+          {gameState.settings.cardsSeen && phase === 'playing' && !landscape && (
             <div className="shrink-0 pb-1">
               <CardsSeen myHand={myHand} playedCards={gameState.playedCards} compact />
             </div>
@@ -1093,7 +1159,11 @@ export default function Game({ socket, auth }: Props) {
 
         {/* You: your seat strip, hand, what's selected, and the buttons. */}
         <div className={`shrink-0 relative px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-black/25 border-t border-cream/10 rounded-t-2xl ${isMyTurn ? 'my-turn-glow' : ''}`}>
-          <div className="flex items-center gap-2 min-h-[34px]">
+          {/* Sideways, this strip rides on the panel's top edge, in the
+              table's empty bottom corners, so the hand keeps the height. */}
+          <div className={landscape
+            ? 'absolute left-2 right-2 bottom-full mb-1 flex items-center gap-2 pointer-events-none [&>*]:pointer-events-auto'
+            : 'flex items-center gap-2 min-h-[34px]'}>
             <div
               data-seat-panel={mySeat}
               className="relative flex items-center gap-2 min-w-0 rounded-full pl-1 pr-2 py-0.5"
@@ -1148,19 +1218,22 @@ export default function Game({ socket, auth }: Props) {
             )}
           </div>
 
+          <div className={landscape ? 'flex items-end gap-2' : undefined}>
           <CompactHand
             cards={myHand}
             selectedCards={selectedCards}
             onToggleCard={toggleCard}
             disabled={phase !== 'playing'}
-            width={W - 16}
+            width={landscape ? W - 16 - (phase === 'playing' ? ACTIONS_W + 8 : 0) : W - 16}
+            maxRows={landscape ? 1 : 2}
+            maxCardWidth={landscape ? 78 : undefined}
             tags={receivedTags}
           />
 
           {phase === 'playing' && (
-            <div className="relative">
+            <div className="relative" style={landscape ? { width: ACTIONS_W, flexShrink: 0 } : undefined}>
               {showPhoenixChoice && phoenixChoice && (
-                <div className="surface !bg-gray-900/95 absolute bottom-full inset-x-0 mb-2 z-30 p-3 flex flex-col gap-2">
+                <div className={`surface !bg-gray-900/95 absolute bottom-full mb-2 z-30 p-3 flex flex-col gap-2 ${landscape ? 'right-0 w-[380px]' : 'inset-x-0'}`}>
                   <span className="text-base text-cream text-center">Play the Phoenix as</span>
                   <div className="flex gap-2">
                     {[
@@ -1179,6 +1252,7 @@ export default function Game({ socket, auth }: Props) {
               {showTichuConfirm && canCallTichu && (
                 <ConfirmPopover
                   compact
+                  wide={landscape}
                   message={`${players.filter(p => p.seat !== mySeat && p.tichuCall !== 'none').map(p =>
                     `${p.name} called ${p.tichuCall === 'grand' ? 'Grand Tichu' : 'Tichu'}`).join(', ')}. Still call?`}
                   confirmLabel="Yes, Call Tichu!"
@@ -1190,6 +1264,7 @@ export default function Game({ socket, auth }: Props) {
               {showConcedeConfirm && partnerIsOut && (
                 <ConfirmPopover
                   compact
+                  wide={landscape}
                   message="Offer to concede? If your opponents accept, the round ends and your hand goes to them."
                   confirmLabel="Offer to Concede"
                   confirmClass="btn-bomb"
@@ -1197,15 +1272,15 @@ export default function Game({ socket, auth }: Props) {
                   onCancel={() => setShowConcedeConfirm(false)}
                 />
               )}
-              <div className="min-h-[22px] flex items-center justify-center text-center px-1">{statusContent}</div>
+              <div className={`flex items-center justify-center text-center px-1 ${landscape ? 'min-h-[44px] [&_*]:!text-[13px] [&_*]:leading-tight' : 'min-h-[22px]'}`}>{statusContent}</div>
               <div
                 className={`mt-1 flex gap-2 rounded-xl ${urgencyFlashing ? 'urgency-flash' : ''}`}
                 style={urgencyGlowStyle}
               >
                 {bombMode ? (
                   <>
-                    <button onClick={cancelBombMode} className="btn btn-quiet flex-1 py-3 text-lg">Cancel</button>
-                    <button onClick={confirmBomb} disabled={!canBombNow} className="btn btn-bomb flex-[1.4] py-3 text-lg">Confirm Bomb</button>
+                    <button onClick={cancelBombMode} className={`btn btn-quiet flex-1 py-3 ${landscape ? 'text-base' : 'text-lg'}`}>Cancel</button>
+                    <button onClick={confirmBomb} disabled={!canBombNow} className={`btn btn-bomb flex-[1.4] py-3 whitespace-nowrap ${landscape ? 'text-base' : 'text-lg'}`}>{landscape ? 'Bomb!' : 'Confirm Bomb'}</button>
                   </>
                 ) : (
                   <>
@@ -1213,11 +1288,11 @@ export default function Game({ socket, auth }: Props) {
                       onClick={handlePassClick}
                       disabled={passDisabled}
                       title={passTitle}
-                      className={`btn flex-1 py-3 text-lg ${passQueued ? 'btn-primary' : 'btn-pass'}`}
+                      className={`btn flex-1 py-3 whitespace-nowrap ${landscape ? 'text-base' : 'text-lg'} ${passQueued ? 'btn-primary' : 'btn-pass'}`}
                     >
                       {passQueued ? 'Pass ✓' : isMyTurn || currentTrick === null ? 'Pass' : 'Pass next'}
                     </button>
-                    <button onClick={() => handlePlay()} disabled={!canPlayNow} className="btn btn-play flex-[1.4] py-3 text-lg">
+                    <button onClick={() => handlePlay()} disabled={!canPlayNow} className={`btn btn-play flex-[1.4] py-3 ${landscape ? 'text-base' : 'text-lg'}`}>
                       Play
                     </button>
                   </>
@@ -1225,6 +1300,7 @@ export default function Game({ socket, auth }: Props) {
               </div>
             </div>
           )}
+          </div>
         </div>
 
         <EventLog entries={logEntries} />
@@ -1596,8 +1672,10 @@ export default function Game({ socket, auth }: Props) {
 }
 
 /** Small confirm dialog floated above the action bar so it never shifts layout. */
-function ConfirmPopover({ message, confirmLabel, confirmClass, onConfirm, onCancel, compact }: {
+function ConfirmPopover({ message, confirmLabel, confirmClass, onConfirm, onCancel, compact, wide }: {
   compact?: boolean;
+  /** Compact, but anchored to the right and wider than its (narrow) parent. */
+  wide?: boolean;
   message: string;
   confirmLabel: string;
   confirmClass: string;
@@ -1606,7 +1684,7 @@ function ConfirmPopover({ message, confirmLabel, confirmClass, onConfirm, onCanc
 }) {
   if (compact) {
     return (
-      <div className="surface !bg-gray-900/95 absolute bottom-full inset-x-0 mb-2 z-30 p-3 flex flex-col gap-2">
+      <div className={`surface !bg-gray-900/95 absolute bottom-full mb-2 z-30 p-3 flex flex-col gap-2 ${wide ? 'right-0 w-[380px]' : 'inset-x-0'}`}>
         <span className="text-base text-cream">{message}</span>
         <div className="flex gap-2">
           <button onClick={onCancel} className="btn btn-quiet flex-1 py-2 text-base">Cancel</button>
