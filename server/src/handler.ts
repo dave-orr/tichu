@@ -1,5 +1,5 @@
 import { Server, Socket } from 'socket.io';
-import { toClientState, Seat, Card, NormalRank, GameSettings, RoundResult, InvitablePlayer, PartnerStats, RoomElos, PlayResult, GameSummary, GameHistoryRound, UserStats, TeamStats, Comeback, RoundLog, AchievementEvent, GameOutcome, achievementEvents, isThemeAchievement, forcedDragonRecipient, handReplayFromLog, engineRoundLog, type ReviewAi, type GameAnalysis } from '@tichu/shared';
+import { toClientState, Seat, Card, NormalRank, GameSettings, RoundResult, InvitablePlayer, PartnerStats, RoomElos, PlayResult, GameSummary, GameHistoryRound, UserStats, TeamStats, Comeback, RoundLog, AchievementEvent, GameOutcome, achievementEvents, isThemeAchievement, forcedDragonRecipient, handReplayFromLog, engineRoundLog, type ReviewAi, type GameAnalysis, type BotInfo } from '@tichu/shared';
 import {
   createRoom, joinRoom, reconnectToRoom, getDisconnectedSeats, getRoom, getRoomBySocket, removePlayer,
   leaveRoom, clearSocketUid, setRoomChangedCallback,
@@ -16,7 +16,7 @@ import {
   setRoomGoneCallback, registerRestoredRoom, waitingRooms,
   MAX_ROOMS, MAX_ROOMS_PER_IP, roomCount, roomsCreatedFrom, pickRoomToReap,
 } from './rooms.js';
-import { isBotAvailable } from './botPresence.js';
+import { isBotAvailable, availableBot, seatedBot } from './botPresence.js';
 import { aiEngineAvailable, analyzeHand } from './aiEngine.js';
 import { requestGameAnalysis, replaysFromLogs, seatOfUid } from './gameAnalysis.js';
 import { persistRoom, deletePersistedRoom, loadPersistedRooms } from './persistence.js';
@@ -146,11 +146,14 @@ export function setupHandlers(io: Server): Promise<void> {
   setRoomChangedCallback(room => broadcastState(io, room));
   // Waiting rooms offer "Add bot" only while a bot is polling for seats, so
   // tell them when that changes.
-  let botWasAvailable = isBotAvailable();
+  // The same when the bot is replaced by another (a redeploy), since the
+  // button names it.
+  const botKey = () => `${isBotAvailable()}|${JSON.stringify(availableBot())}`;
+  let botWas = botKey();
   setInterval(() => {
-    const now = isBotAvailable();
-    if (now === botWasAvailable) return;
-    botWasAvailable = now;
+    const now = botKey();
+    if (now === botWas) return;
+    botWas = now;
     for (const room of waitingRooms()) broadcastState(io, room);
   }, 2000).unref();
 
@@ -1200,6 +1203,13 @@ export function setSseNotifyCallback(cb: (roomCode: string, seat: Seat, event: s
 export function broadcastState(io: Server, room: Room): void {
   const aiOpenSeats = Array.from(room.aiOpenSeats);
   const botAvailable = isBotAvailable();
+  // Which bot would answer "Add bot", and which bot sits in each AI seat.
+  const bot = availableBot();
+  const seatBots: Record<number, BotInfo> = {};
+  for (const p of room.state.players) {
+    const info = p.isAi ? seatedBot(p.id) : null;
+    if (info) seatBots[p.seat] = info;
+  }
   const disconnectedSeats = getDisconnectedSeats(room);
   // The organizer can change without a socket event (the creator's waiting-
   // room seat expired and the role passed on), so every broadcast says who
@@ -1214,7 +1224,7 @@ export function broadcastState(io: Server, room: Room): void {
     if (uid) room.seatUids.set(seat, uid);
     const analysisGameId = room.state.phase === 'gameEnd' && !room.state.settings.learningMode ? room.accumulator.gameId : undefined;
     const clientState = { ...toClientState(room.state, seat), review: room.review, reviewAvailable: !!room.lastReplay, reviewAiAvailable: aiEngineAvailable(), analysisGameId };
-    io.to(socketId).emit('game-state', { state: clientState, aiOpenSeats, disconnectedSeats, organizerSeat, botAvailable });
+    io.to(socketId).emit('game-state', { state: clientState, aiOpenSeats, disconnectedSeats, organizerSeat, botAvailable, bot, seatBots });
   }
   sseBroadcastCallback?.(room);
   room.lastActivityAt = Date.now();

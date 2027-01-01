@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { Server } from 'socket.io';
-import { toClientState, Seat, PlayResult, NormalRank } from '@tichu/shared';
+import { toClientState, Seat, PlayResult, NormalRank, parseBotInfo } from '@tichu/shared';
 import {
   getRoom, addApiPlayer, removeApiPlayer, findRoomWithOpenAiSeat,
   isApiPlayer, handleGrandTichu, handleSmallTichu, handlePassCards,
@@ -17,7 +17,7 @@ import {
   broadcastState, processPlayResult, processMahJongWish,
   setSseBroadcastCallback, setSseNotifyCallback,
 } from './handler.js';
-import { noteBotPoll } from './botPresence.js';
+import { noteBotPoll, noteBotSeated } from './botPresence.js';
 
 // SSE connections, by the API player's synthetic socket id → Response. Keyed
 // by player, not seat: seats can move in the waiting room (swaps, and the
@@ -146,6 +146,7 @@ export function createApiRouter(io: Server): Router {
 
     const result = addApiPlayer(room, isValidSeat(seat) ? seat : undefined);
     if ('error' in result) { res.status(400).json(result); return; }
+    noteBotSeated(result.player, parseBotInfo(req.body));
 
     broadcastState(io, room);
     res.json({ seat: result.seat, player: result.player, roomCode: room.code, name: result.name });
@@ -153,8 +154,10 @@ export function createApiRouter(io: Server): Router {
 
   // POST /api/join — Matchmaking: find any room with an open AI seat
   router.post('/join', (req: Request, res: Response) => {
-    // The bot's matchmaking poll: it is up and has room for another seat.
-    noteBotPoll();
+    // The bot's matchmaking poll: it is up and has room for another seat
+    // (and says which bot it is; older bots don't).
+    const info = parseBotInfo(req.body);
+    noteBotPoll(info);
     const { name } = req.body ?? {};
     if (!name || typeof name !== 'string' || name.length > 20) {
       res.status(400).json({ error: 'Invalid name' });
@@ -166,6 +169,7 @@ export function createApiRouter(io: Server): Router {
 
     const result = addApiPlayer(found.room, found.seat);
     if ('error' in result) { res.status(400).json(result); return; }
+    noteBotSeated(result.player, info);
 
     broadcastState(io, found.room);
     res.json({ seat: result.seat, player: result.player, roomCode: found.room.code, name: result.name });

@@ -8,5 +8,6 @@ export * from './historyRepair.js';
 export * from './achievements.js';
 export * from './changelog.js';
 export * from './botNames.js';
+export * from './botInfo.js';
 export * from './replay.js';
 export * from './analysis.js';

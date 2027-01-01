@@ -77,6 +77,8 @@ The server names every bot after a science-fiction AI, with " (AI)" appended (`s
 
 Every call, found or not (404), marks the bot as available, which is what lets organizers add bots. Poll every few seconds while you can take another seat.
 
+Optionally say which bot you are, with `bot` (your bot's spec or name) and `build` (e.g. the commit you were built from): `{"name": "MyBot", "bot": "dnet:nets/dnet4-c2849.dnet", "build": "2ca812c"}`. Both are printable ASCII without spaces, at most 100 and 40 characters (`shared/src/botInfo.ts`); anything else is ignored. The waiting room shows them on the Add bot button's tooltip and under each seat you take. `tichu live` sends both. The same fields work on `POST /api/rooms/:code/join`.
+
 **Errors**:
 - `404` `{"error": "No rooms with open AI seats"}` — no organizer has opened a seat
 - `400` `{"error": "Invalid name"}` — name must be a non-empty string, max 20 chars
