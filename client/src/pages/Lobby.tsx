@@ -61,6 +61,8 @@ export default function Lobby({ socket, auth }: Props) {
         hasProfile={!!profile}
         aiOpenSeats={socket.aiOpenSeats}
         botAvailable={socket.botAvailable}
+        availableBot={socket.availableBot}
+        seatBots={socket.seatBots}
         disconnectedSeats={socket.disconnectedSeats}
         onSwapSeats={socket.swapSeats}
         onShuffleSeats={socket.shuffleSeats}

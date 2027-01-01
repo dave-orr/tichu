@@ -34,6 +34,7 @@ export type ChangelogEntry = {
 };
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+  { pr: 167, mergedAt: '2027-01-01', kind: 'improved', summary: 'The waiting room says which AI is playing: each bot seat names its version, and so does the Add bot button when you hover it' },
   { pr: 166, mergedAt: '2026-12-28', kind: 'improved', summary: 'Phones held sideways get their own layout too: your partner across the top, opponents at either end, your hand in one wide row and Play and Pass beside it' },
   { pr: 165, mergedAt: '2026-12-28', kind: 'improved', summary: 'A table made for phones: held upright, the game now has its own layout with readable seats, the trick in the middle, your hand in two easy-to-tap rows and full-size Play and Pass buttons' },
   { pr: 164, mergedAt: '2026-12-28', kind: 'improved', summary: 'AI analysis now lists significant departures from AI play, and says plainly that the numbers are the AI\'s own estimates' },

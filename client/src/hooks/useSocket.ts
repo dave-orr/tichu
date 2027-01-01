@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { ClientGameState, Card, NormalRank, Seat, GameSettings, InvitablePlayer, PartnerStats, RoundResult, RoomElos, EloUpdate, HeadToHead, GameSummary, GameHistoryRound, UserStats, TeamStats, Comeback, AchievementEvent, GameAnalysis } from '@tichu/shared';
+import { ClientGameState, Card, NormalRank, Seat, GameSettings, InvitablePlayer, PartnerStats, RoundResult, RoomElos, EloUpdate, HeadToHead, GameSummary, GameHistoryRound, UserStats, TeamStats, Comeback, AchievementEvent, GameAnalysis, BotInfo } from '@tichu/shared';
 import { getSessionId, saveRoom, loadRoom, clearRoom } from '../utils/session.js';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
@@ -41,6 +41,10 @@ export function useSocket(idToken: string | null, refreshToken?: () => Promise<s
   const [aiOpenSeats, setAiOpenSeats] = useState<number[]>([]);
   // Whether a bot is polling for AI seats, so "Add bot" can be offered.
   const [botAvailable, setBotAvailable] = useState(false);
+  // Which bot would fill a seat now, and which bot took each AI seat (by
+  // seat), when the bot says (shared/src/botInfo.ts).
+  const [availableBot, setAvailableBot] = useState<BotInfo | null>(null);
+  const [seatBots, setSeatBots] = useState<Record<number, BotInfo>>({});
   const [eloUpdate, setEloUpdate] = useState<EloUpdate | null>(null);
   const [headToHead, setHeadToHead] = useState<HeadToHead | null>(null);
   const [disconnectedSeats, setDisconnectedSeats] = useState<number[]>([]);
@@ -152,12 +156,14 @@ export function useSocket(idToken: string | null, refreshToken?: () => Promise<s
       });
     });
 
-    socket.on('game-state', ({ state, aiOpenSeats, disconnectedSeats, organizerSeat, botAvailable }: { state: ClientGameState; aiOpenSeats?: number[]; disconnectedSeats?: number[]; organizerSeat?: number | null; botAvailable?: boolean }) => {
+    socket.on('game-state', ({ state, aiOpenSeats, disconnectedSeats, organizerSeat, botAvailable, bot, seatBots }: { state: ClientGameState; aiOpenSeats?: number[]; disconnectedSeats?: number[]; organizerSeat?: number | null; botAvailable?: boolean; bot?: BotInfo | null; seatBots?: Record<number, BotInfo> }) => {
       setGameState(state);
       gameStateRef.current = state;
       setError(null);
       if (aiOpenSeats) setAiOpenSeats(aiOpenSeats);
       setBotAvailable(!!botAvailable);
+      setAvailableBot(bot ?? null);
+      setSeatBots(seatBots ?? {});
       setDisconnectedSeats(disconnectedSeats ?? []);
       // The organizer can change server-side (the creator left the waiting
       // room), so take it from every broadcast rather than the join reply.
@@ -589,6 +595,8 @@ export function useSocket(idToken: string | null, refreshToken?: () => Promise<s
     playAgain,
     aiOpenSeats,
     botAvailable,
+    availableBot,
+    seatBots,
     disconnectedSeats,
     markSeatAi,
     unmarkSeatAi,

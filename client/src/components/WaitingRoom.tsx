@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import type { Seat, ClientGameState, GameSettings, InvitablePlayer, RoomElos } from '@tichu/shared';
+import type { Seat, ClientGameState, GameSettings, InvitablePlayer, RoomElos, BotInfo } from '@tichu/shared';
+import { botLabel } from '@tichu/shared';
 import InvitePanel from './InvitePanel.js';
 import HouseRules, { SectionLabel } from './HouseRules.js';
 import ThemeGallery from './ThemeGallery.js';
@@ -25,6 +26,10 @@ type Props = {
   aiOpenSeats: number[];
   /** A bot is polling for AI seats, so "Add bot" will be answered. */
   botAvailable: boolean;
+  /** Which bot would take a seat now, when it says (older bots don't). */
+  availableBot: BotInfo | null;
+  /** Which bot took each AI seat, by seat. */
+  seatBots: Record<number, BotInfo>;
   disconnectedSeats: number[];
   onSwapSeats: (from: Seat, to: Seat) => void;
   onShuffleSeats: () => void;
@@ -54,7 +59,7 @@ function Icon({ children, className = 'w-5 h-5' }: { children: React.ReactNode; 
 
 export default function WaitingRoom({
   roomCode, gameState, isOrganizer, randomPartners, hasProfile,
-  aiOpenSeats, botAvailable, disconnectedSeats, onSwapSeats, onShuffleSeats, onUpdateSettings, onUpdateRandomPartners, onStartGame,
+  aiOpenSeats, botAvailable, availableBot, seatBots, disconnectedSeats, onSwapSeats, onShuffleSeats, onUpdateSettings, onUpdateRandomPartners, onStartGame,
   onCancelRoom, onLeaveRoom, onMarkSeatAi, onUnmarkSeatAi,
   fetchPlayers, fetchRoomElos, sendInvite, expiredInviteUids,
   whatsNewCount, onShowWhatsNew,
@@ -201,6 +206,9 @@ export default function WaitingRoom({
             <PlayerName name={p.name} className="mt-2 font-display text-xl leading-tight text-cream" />
             {isDisconnected ? (
               <span className="text-sm text-amber-300 italic">reconnecting…</span>
+            ) : p.isAi && seatBots[i] ? (
+              // Which bot this is, so the live one can be told apart.
+              <span className="text-xs leading-tight text-cream/55 break-words max-w-full" title={seatBots[i].bot}>{botLabel(seatBots[i])}</span>
             ) : roomElos?.seatElos[i] != null ? (
               <span className="text-sm text-ochre-light/90 font-semibold tabular-nums">{roomElos.seatElos[i]} Elo</span>
             ) : null}
@@ -220,7 +228,7 @@ export default function WaitingRoom({
               <button
                 onClick={e => { e.stopPropagation(); onMarkSeatAi(seat); }}
                 disabled={!botAvailable}
-                title={botAvailable ? 'Seat a computer player here' : "Bots aren't available right now"}
+                title={!botAvailable ? "Bots aren't available right now" : availableBot ? `Seat a computer player here (${botLabel(availableBot)})` : 'Seat a computer player here'}
                 className="btn btn-quiet mt-1 px-2.5 py-0.5 text-xs"
               >
                 Add bot
